@@ -170,6 +170,17 @@ textarea{resize:vertical;min-height:64px;line-height:1.5}
 .hidden{display:none!important}
 .note-box{background:var(--surface2);border-radius:16px;padding:13px 14px;font-size:13px;line-height:1.65;color:var(--muted)}
 .note-box b{color:var(--ink)}
+.banner-card{border-color:var(--accent);background:var(--accent-soft)}
+.banner-card h2{margin-bottom:6px}
+.banner-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.banner-actions .btn{flex:1}
+.tier-row{display:grid;grid-template-columns:52px 1fr 1.15fr 1fr 44px;gap:8px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line)}
+.tier-row:last-child{border-bottom:0}
+.tier-row .tier-lab{font-size:14px;font-weight:650;color:var(--muted)}
+.tier-row input,.tier-row select{padding:10px 10px;font-size:15px;border-radius:12px}
+.tier-del{width:40px;height:40px;border-radius:999px;background:var(--danger-soft);color:var(--danger);font-size:18px;font-weight:700}
+.onboard-desc{font-size:12px;color:var(--muted);margin:-8px 2px 14px;line-height:1.5}
+input.invalid{border-color:var(--danger)!important;background:var(--danger-soft)}
 canvas.stats-canvas{display:none}
 @media (max-width:380px){.grid3{grid-template-columns:1fr 1fr}.big-amount{font-size:34px}.timer{font-size:38px}}
 </style>
@@ -269,16 +280,81 @@ canvas.stats-canvas{display:none}
   var CATEGORY_LABELS = { truck: '拉器材车', taxi: '打车', meal: '餐饮', other: '其他' };
   var CATEGORY_SHORT = { truck: '拉货', taxi: '打车', meal: '餐饮', other: '其他' };
   var DEFAULT_THEME_TIMES = { winterLight: '06:00', winterDark: '17:00', summerLight: '05:00', summerDark: '18:00' };
+  /* 宋老师阶梯（默认预设）：超出标准工时后，超过 hours 小时进入该档。
+     type: fixed=固定金额（元），mult=班费倍数。正好卡在门槛上停留在低一档。 */
+  var DEFAULT_OVERTIME_RULE = [
+    { hours: 1, type: 'fixed', value: 100 },
+    { hours: 1.5, type: 'fixed', value: 200 },
+    { hours: 2, type: 'mult', value: 0.5 },
+    { hours: 4, type: 'mult', value: 1 },
+    { hours: 6, type: 'mult', value: 1.5 },
+    { hours: 8, type: 'mult', value: 2 }
+  ];
+  function defaultOvertimeRule() {
+    return DEFAULT_OVERTIME_RULE.map(function (t) { return Object.assign({}, t); });
+  }
+  /* 归一化超时规则：没传（旧备份）用默认预设；传了就清洗、排序、去重。
+     空数组是合法的（不算加班费）。无效档（门槛≤0、金额<0、类型不对）丢掉。 */
+  function normalizeOvertimeRule(rule) {
+    if (!Array.isArray(rule)) return defaultOvertimeRule();
+    var byHours = {};
+    rule.forEach(function (t) {
+      if (!t) return;
+      var h = num(t.hours, NaN), v = num(t.value, NaN);
+      if (!isFinite(h) || h <= 0 || !isFinite(v) || v < 0) return;
+      if (t.type !== 'fixed' && t.type !== 'mult') return;
+      byHours[h] = { hours: h, type: t.type, value: v };
+    });
+    return Object.keys(byHours).map(function (k) { return byHours[k]; })
+      .sort(function (a, b) { return a.hours - b.hours; });
+  }
+  function isDefaultOvertimeRule(rule) {
+    var r = normalizeOvertimeRule(rule);
+    if (r.length !== DEFAULT_OVERTIME_RULE.length) return false;
+    return r.every(function (t, i) {
+      var d = DEFAULT_OVERTIME_RULE[i];
+      return t.hours === d.hours && t.type === d.type && t.value === d.value;
+    });
+  }
 
   function defaultSettings() {
     return {
       baseSalary: 0, defaultShiftFee: 0, standardHours: 0,
+      overtimeRule: defaultOvertimeRule(),
       themeMode: 'auto', manualTheme: null, manualUntil: null,
       themeTimes: Object.assign({}, DEFAULT_THEME_TIMES)
     };
   }
+  function defaultMeta() {
+    return { onboarded: false, lastExportAt: null, backupSnoozeUntil: null };
+  }
   function defaultState() {
-    return { settings: defaultSettings(), shifts: [], reimbursements: [], openShift: null };
+    return {
+      settings: defaultSettings(), shifts: [], reimbursements: [], openShift: null,
+      meta: defaultMeta()
+    };
+  }
+  /* 是否该弹首次引导：没完成过引导、标准工时还没填、也没有已有数据 */
+  function needsOnboarding(state) {
+    if (!state) return false;
+    var meta = state.meta || {};
+    if (meta.onboarded) return false;
+    if (num(state.settings && state.settings.standardHours, 0) > 0) return false;
+    if ((state.shifts || []).length || (state.reimbursements || []).length || state.openShift) return false;
+    return true;
+  }
+  /* 备份提醒：有数据，且从未导出或距上次导出超过 30 天，且不在 7 天稍后期内 */
+  function backupReminderDue(state, now) {
+    if (!state) return false;
+    now = now || new Date();
+    var hasData = (state.shifts || []).length || (state.reimbursements || []).length || state.openShift;
+    if (!hasData) return false;
+    var meta = state.meta || {};
+    if (meta.backupSnoozeUntil && now < new Date(meta.backupSnoozeUntil)) return false;
+    if (!meta.lastExportAt) return true;
+    var last = new Date(meta.lastExportAt).getTime();
+    if (!isFinite(last)) return true;
+    return (now.getTime() - last) > 30 * 24 * 3600000;
   }
   function num(v, fallback) {
     var n = typeof v === 'number' ? v : parseFloat(v);
@@ -309,22 +385,36 @@ canvas.stats-canvas{display:none}
     return isNaN(d) ? String(iso).slice(0, 10) : dateKey(d);
   }
 
-  /* ---- 加班费（Ray 的阶梯规则）----
-     standard 小时为一班；超出部分：
-     ≤1h 0；>1h 100；>1.5h 200；>2h 0.5班；>4h 1班；>6h 1.5班；>8h 2班。
-     正好 1/1.5/2/4/6/8 小时停留在低一档（全部用 > 比较）。 */
-  function calcOvertime(durationHours, baseFee, standardHours) {
+  /* ---- 加班费（阶梯规则，默认宋老师预设，可在设置里改）----
+     standard 小时为一班；超出部分按档位算：超过某档门槛才进入该档，
+     正好卡在门槛上停留在低一档（全部用 > 比较）。
+     rule 不传时用默认预设；传空数组表示不算加班费。 */
+  function calcOvertime(durationHours, baseFee, standardHours, rule) {
     var std = num(standardHours, 0);
     if (std <= 0) return 0; // 标准工时未设置（0）时不算加班费
     var fee = num(baseFee, 0);
     var ot = Math.round((num(durationHours, 0) - std) * 1e6) / 1e6;
-    if (ot <= 1) return 0;
-    if (ot <= 1.5) return 100;
-    if (ot <= 2) return 200;
-    if (ot <= 4) return round2(0.5 * fee);
-    if (ot <= 6) return round2(1 * fee);
-    if (ot <= 8) return round2(1.5 * fee);
-    return round2(2 * fee);
+    if (ot <= 0) return 0;
+    var tiers = normalizeOvertimeRule(rule);
+    var hit = null;
+    for (var i = 0; i < tiers.length; i++) {
+      if (ot > tiers[i].hours) hit = tiers[i];
+      else break;
+    }
+    if (!hit) return 0;
+    return hit.type === 'fixed' ? round2(hit.value) : round2(hit.value * fee);
+  }
+  /* 规则的中文说明（设置页帮助用） */
+  function overtimeRuleText(rule, standardHours) {
+    var tiers = normalizeOvertimeRule(rule);
+    var head = '一班 ' + num(standardHours, 0) + ' 小时（从装车算起）。';
+    if (!tiers.length) return head + '当前规则为空，不算加班费。';
+    var parts = tiers.map(function (t) {
+      return '超 ' + trimAmount(t.hours) + ' 小时' +
+        (t.type === 'fixed' ? ' ' + trimAmount(t.value) + ' 元' : ' ' + trimAmount(t.value) + ' 班');
+    });
+    return head + '超出 ' + trimAmount(tiers[0].hours) + ' 小时内不算；' + parts.join('；') +
+      '。正好卡在门槛上按低一档算。手动填的加班费不会被自动改掉。';
   }
   function durationHours(startISO, endISO) {
     var a = new Date(startISO).getTime(), b = new Date(endISO).getTime();
@@ -536,6 +626,7 @@ canvas.stats-canvas{display:none}
         baseSalary: num(state.settings.baseSalary),
         defaultShiftFee: num(state.settings.defaultShiftFee),
         standardHours: num(state.settings.standardHours, 0),
+        overtimeRule: normalizeOvertimeRule(state.settings.overtimeRule),
         themeMode: state.settings.themeMode || 'auto',
         themeTimes: Object.assign({}, DEFAULT_THEME_TIMES, state.settings.themeTimes || {})
       },
@@ -573,6 +664,7 @@ canvas.stats-canvas{display:none}
       rawSettings.defaultShiftFee != null ? rawSettings.defaultShiftFee : rawSettings.defaultPayRate,
       settings.defaultShiftFee);
     settings.standardHours = Math.max(0, num(rawSettings.standardHours, settings.standardHours));
+    settings.overtimeRule = normalizeOvertimeRule(rawSettings.overtimeRule);
     if (rawSettings.themeMode) settings.themeMode = rawSettings.themeMode;
     if (rawSettings.themeTimes) settings.themeTimes = Object.assign({}, DEFAULT_THEME_TIMES, rawSettings.themeTimes);
 
@@ -591,7 +683,7 @@ canvas.stats-canvas{display:none}
       } else if (s.overtimeManual || s.overtimeFee != null) {
         otFee = num(s.overtimeFee); manual = !!s.overtimeManual;
       } else {
-        otFee = end ? calcOvertime(durationHours(start, end), baseFee, settings.standardHours) : 0;
+        otFee = end ? calcOvertime(durationHours(start, end), baseFee, settings.standardHours, settings.overtimeRule) : 0;
       }
       var id = idGen();
       if (s.ref != null) refMap[s.ref] = id;
@@ -632,7 +724,11 @@ canvas.stats-canvas{display:none}
   global.GongShiCore = {
     CATEGORY_LABELS: CATEGORY_LABELS, CATEGORY_SHORT: CATEGORY_SHORT,
     DEFAULT_THEME_TIMES: DEFAULT_THEME_TIMES,
-    defaultSettings: defaultSettings, defaultState: defaultState,
+    defaultSettings: defaultSettings, defaultState: defaultState, defaultMeta: defaultMeta,
+    DEFAULT_OVERTIME_RULE: DEFAULT_OVERTIME_RULE,
+    defaultOvertimeRule: defaultOvertimeRule, normalizeOvertimeRule: normalizeOvertimeRule,
+    isDefaultOvertimeRule: isDefaultOvertimeRule, overtimeRuleText: overtimeRuleText,
+    needsOnboarding: needsOnboarding, backupReminderDue: backupReminderDue,
     num: num, round2: round2, trimAmount: trimAmount, formatMoney: formatMoney,
     escapeHtml: escapeHtml, pad2: pad2, dateKey: dateKey,
     monthKeyOfDate: monthKeyOfDate, monthKeyOfISO: monthKeyOfISO, dateKeyOfISO: dateKeyOfISO,
@@ -728,6 +824,14 @@ canvas.stats-canvas{display:none}
       if (Array.isArray(data.shifts)) s.shifts = data.shifts;
       if (Array.isArray(data.reimbursements)) s.reimbursements = data.reimbursements;
       if (data.openShift && data.openShift.startTime) s.openShift = data.openShift;
+      s.settings.overtimeRule = C.normalizeOvertimeRule(s.settings.overtimeRule);
+      if (data.meta) Object.assign(s.meta, data.meta);
+      /* 老用户（已有数据或已填设置）不弹首次引导 */
+      if (!s.meta.onboarded && (s.shifts.length || s.reimbursements.length || s.openShift ||
+          s.settings.standardHours > 0 || s.settings.baseSalary > 0 ||
+          s.settings.defaultShiftFee > 0)) {
+        s.meta.onboarded = true;
+      }
       return s;
     } catch (e) { return C.defaultState(); }
   }
@@ -881,6 +985,85 @@ canvas.stats-canvas{display:none}
     badge.classList.toggle('show', n > 0);
   }
 
+  /* ---------- 首次引导 / 提醒 ---------- */
+  function openOnboarding() {
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, '先填三个数，就能开始用了'));
+      var intro = el('p', 'muted', '都是你自己的工资规则，只存在这台手机里。以后在设置里随时能改。');
+      intro.style.margin = '6px 0 16px';
+      body.appendChild(intro);
+      var base = textInput(state.settings.baseSalary || '', 'number', '例如 1000，没有就填 0');
+      var fee = textInput(state.settings.defaultShiftFee || '', 'number', '例如 450');
+      var std = textInput(state.settings.standardHours || '', 'number', '例如 16');
+      body.appendChild(field('每月底薪（元）', base));
+      body.appendChild(el('p', 'onboard-desc', '每个月固定发的那部分，计入本月工资。没有底薪就填 0。'));
+      body.appendChild(field('默认班费（元/班）', fee));
+      body.appendChild(el('p', 'onboard-desc', '打卡时自动填的每班钱数，单班不一样可以当场改。'));
+      body.appendChild(field('标准工时（小时/班）', std));
+      body.appendChild(el('p', 'onboard-desc', '一班算多少小时（从装车开始），超出的部分按超时规则算加班费。这个必须填。'));
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('稍后设置', 'btn', function () {
+        state.meta.onboarded = true; save(); closeSheet(); renderAll();
+      }));
+      actions.appendChild(btn('保存，开始使用', 'btn primary', function () {
+        var stdV = C.num(std.value, 0);
+        if (!(stdV > 0)) {
+          std.classList.add('invalid'); std.focus();
+          toast('标准工时要填一个大于 0 的数，比如 16');
+          return;
+        }
+        state.settings.baseSalary = Math.max(0, C.num(base.value, 0));
+        state.settings.defaultShiftFee = Math.max(0, C.num(fee.value, 0));
+        state.settings.standardHours = stdV;
+        state.meta.onboarded = true;
+        save(); closeSheet(); renderAll(); toast('设置好了，开始打卡吧');
+      }));
+      body.appendChild(actions);
+      var imp = btn('我有备份文件，直接导入', 'btn ghost block', function () {
+        $('importInput').click();
+      });
+      imp.style.marginTop = '10px';
+      body.appendChild(imp);
+    });
+  }
+  function setupBanner() {
+    var card = el('div', 'card banner-card');
+    card.appendChild(el('h2', null, '标准工时还没设置'));
+    card.appendChild(el('p', 'muted', '填上底薪、班费和标准工时，加班费才能自动算。'));
+    var actions = el('div', 'banner-actions');
+    actions.appendChild(btn('现在设置', 'btn primary', openOnboarding));
+    card.appendChild(actions);
+    return card;
+  }
+  function backupBanner() {
+    var card = el('div', 'card banner-card');
+    card.appendChild(el('h2', null, '记得导出备份'));
+    card.appendChild(el('p', 'muted',
+      '数据只存在这台手机里，换手机或清浏览器数据就没了。导出一份 JSON 存好，' +
+      (state.meta.lastExportAt
+        ? '上次导出是 ' + dateLabel(C.dateKeyOfISO(state.meta.lastExportAt)) + '。'
+        : '你还没导出过。')));
+    var actions = el('div', 'banner-actions');
+    actions.appendChild(btn('稍后提醒', 'btn ghost', function () {
+      state.meta.backupSnoozeUntil = new Date(Date.now() + 7 * 24 * 3600000).toISOString();
+      save(); renderAll(); toast('好，7 天后再提醒');
+    }));
+    actions.appendChild(btn('导出备份', 'btn primary', exportJSON));
+    card.appendChild(actions);
+    return card;
+  }
+  /* 规则/标准工时变化后，重算未手动的已完成班次 */
+  function recalcNonManual() {
+    var n = 0;
+    state.shifts.forEach(function (s) {
+      if (s.overtimeManual || !s.endTime) return;
+      var ot = C.calcOvertime(C.durationHours(s.startTime, s.endTime),
+        C.num(s.baseFee), state.settings.standardHours, state.settings.overtimeRule);
+      if (ot !== C.num(s.overtimeFee)) { s.overtimeFee = ot; n += 1; }
+    });
+    return n;
+  }
+
   /* ---------- 打卡页 ---------- */
   function renderCheck() {
     var now = new Date();
@@ -888,6 +1071,9 @@ canvas.stats-canvas{display:none}
       now.getDate() + '日 ' + WEEK[now.getDay()];
     var box = $('checkContent');
     box.replaceChildren();
+
+    if (!(state.settings.standardHours > 0)) box.appendChild(setupBanner());
+    else if (C.backupReminderDue(state, now)) box.appendChild(backupBanner());
 
     var statusCard = el('div', 'card');
     if (state.openShift) {
@@ -993,7 +1179,7 @@ canvas.stats-canvas{display:none}
     var sec = Math.floor(ms / 1000);
     t.textContent = pad2(Math.floor(sec / 3600)) + ':' + pad2(Math.floor(sec % 3600 / 60)) + ':' + pad2(sec % 60);
     var hours = ms / 3600000;
-    var ot = C.calcOvertime(hours, state.openShift.baseFee, state.settings.standardHours);
+    var ot = C.calcOvertime(hours, state.openShift.baseFee, state.settings.standardHours, state.settings.overtimeRule);
     var exp = $('expectedOT');
     if (exp) {
       exp.textContent = state.settings.standardHours > 0
@@ -1063,7 +1249,7 @@ canvas.stats-canvas{display:none}
         var iso = fromLocalInput(end.value);
         if (!iso) { preview.textContent = '下班时间不对'; return; }
         var h = C.durationHours(o.startTime, iso);
-        var ot = C.calcOvertime(h, C.num(fee.value), state.settings.standardHours);
+        var ot = C.calcOvertime(h, C.num(fee.value), state.settings.standardHours, state.settings.overtimeRule);
         preview.textContent = '共工作 ' + durationText(h) + '，超出 ' +
           durationText(state.settings.standardHours > 0 ? Math.max(0, h - state.settings.standardHours) : 0) +
           '，按规则加班费 ' + money(ot) + '，本班合计 ' + money(C.num(fee.value) + ot);
@@ -1084,7 +1270,7 @@ canvas.stats-canvas{display:none}
         var baseFee = C.num(fee.value, o.baseFee);
         var otFee = manualCheck.checked
           ? C.num(manualAmt.value)
-          : C.calcOvertime(C.durationHours(o.startTime, iso), baseFee, state.settings.standardHours);
+          : C.calcOvertime(C.durationHours(o.startTime, iso), baseFee, state.settings.standardHours, state.settings.overtimeRule);
         state.shifts.push({
           id: o.id || uid(), groupName: o.groupName, startTime: o.startTime, endTime: iso,
           baseFee: baseFee, overtimeFee: C.round2(otFee), overtimeManual: manualCheck.checked,
@@ -1223,7 +1409,7 @@ canvas.stats-canvas{display:none}
       function ruleOT() {
         var a = fromLocalInput(start.value), b = fromLocalInput(end.value);
         if (!a || !b) return 0;
-        return C.calcOvertime(C.durationHours(a, b), C.num(fee.value), state.settings.standardHours);
+        return C.calcOvertime(C.durationHours(a, b), C.num(fee.value), state.settings.standardHours, state.settings.overtimeRule);
       }
       function refresh(autoFill) {
         var a = fromLocalInput(start.value), b = fromLocalInput(end.value);
@@ -1888,10 +2074,83 @@ canvas.stats-canvas{display:none}
     g1.list.appendChild(setRow('默认班费（元/班）', '打卡时自动填，可改', defFee));
     var stdHours = textInput(st.standardHours, 'number');
     stdHours.addEventListener('change', function () {
-      st.standardHours = Math.max(0, C.num(stdHours.value, 0)); save(); toast('标准工时已保存');
+      st.standardHours = Math.max(0, C.num(stdHours.value, 0));
+      var changed = recalcNonManual();
+      save(); toast('标准工时已保存' + (changed ? '，重算了 ' + changed + ' 班加班费' : ''));
     });
-    g1.list.appendChild(setRow('标准工时（小时/班）', '超出部分算加班', stdHours));
+    g1.list.appendChild(setRow('标准工时（小时/班）', '超出部分算加班；改了会重算未手动的班次', stdHours));
     box.appendChild(g1);
+
+    /* 超时规则编辑 */
+    var gRule = settingsGroup('超时规则');
+    var ruleHead = el('div', 'set-row');
+    var ruleHeadBox = el('div', 'grow');
+    ruleHeadBox.appendChild(el('div', 'lab',
+      C.isDefaultOvertimeRule(st.overtimeRule) ? '当前：宋老师阶梯（默认）' : '当前：自定义规则'));
+    ruleHeadBox.appendChild(el('div', 'desc',
+      '超出标准工时后，超过某一档才进入该档，正好卡在门槛上按低一档算。' +
+      '改规则会自动重算未手动填加班费的班次，手动填的不动。'));
+    ruleHead.appendChild(ruleHeadBox);
+    gRule.list.appendChild(ruleHead);
+    var tiers = C.normalizeOvertimeRule(st.overtimeRule);
+    if (!tiers.length) {
+      gRule.list.appendChild(setRow('还没有档位', '现在不算加班费，点下面添加一档', null));
+    }
+    tiers.forEach(function (tier, idx) {
+      var row = el('div', 'tier-row');
+      row.appendChild(el('span', 'tier-lab', '超（小时）'));
+      var hIn = textInput(tier.hours, 'number');
+      var typeSel = document.createElement('select');
+      [['fixed', '固定金额'], ['mult', '班费倍数']].forEach(function (pair) {
+        var o = document.createElement('option');
+        o.value = pair[0]; o.textContent = pair[1];
+        if (pair[0] === tier.type) o.selected = true;
+        typeSel.appendChild(o);
+      });
+      var vIn = textInput(tier.value, 'number');
+      vIn.placeholder = tier.type === 'fixed' ? '元' : '倍';
+      function commit() {
+        var next = tiers.map(function (t) { return Object.assign({}, t); });
+        next[idx] = { hours: C.num(hIn.value, NaN), type: typeSel.value, value: C.num(vIn.value, NaN) };
+        if (!(next[idx].hours > 0) || !(next[idx].value >= 0)) {
+          toast('门槛要大于 0，金额/倍数不能是负数'); renderSettings(); return;
+        }
+        var dup = next.some(function (t, i) { return i !== idx && t.hours === next[idx].hours; });
+        if (dup) { toast('已经有一档是超 ' + next[idx].hours + ' 小时了'); renderSettings(); return; }
+        st.overtimeRule = C.normalizeOvertimeRule(next);
+        var changed = recalcNonManual();
+        save(); renderSettings();
+        toast('规则已保存' + (changed ? '，重算了 ' + changed + ' 班' : ''));
+      }
+      hIn.addEventListener('change', commit);
+      vIn.addEventListener('change', commit);
+      typeSel.addEventListener('change', commit);
+      var del = btn('×', 'tier-del', function () {
+        st.overtimeRule = tiers.filter(function (_, i) { return i !== idx; });
+        var changed = recalcNonManual();
+        save(); renderSettings();
+        toast('已删掉这一档' + (changed ? '，重算了 ' + changed + ' 班' : ''));
+      });
+      del.setAttribute('aria-label', '删除这一档');
+      row.appendChild(hIn); row.appendChild(typeSel); row.appendChild(vIn); row.appendChild(del);
+      gRule.list.appendChild(row);
+    });
+    var ruleActions = el('div', 'set-row');
+    var raBox = el('div', 'row grow');
+    raBox.appendChild(btn('＋ 添加一档', 'btn small-btn grow', function () {
+      var last = tiers.length ? tiers[tiers.length - 1].hours : 0;
+      st.overtimeRule = tiers.concat([{ hours: last + 2, type: 'mult', value: 1 }]);
+      save(); renderSettings(); toast('加了一档，改成你要的数');
+    }));
+    raBox.appendChild(btn('恢复宋老师默认', 'btn ghost small-btn grow', function () {
+      st.overtimeRule = C.defaultOvertimeRule();
+      var changed = recalcNonManual();
+      save(); renderSettings();
+      toast('已恢复默认规则' + (changed ? '，重算了 ' + changed + ' 班' : ''));
+    }));
+    ruleActions.appendChild(raBox);
+    gRule.list.appendChild(ruleActions);
+    box.appendChild(gRule);
 
     var g2 = settingsGroup('界面');
     var modeSeg = el('div', 'seg');
@@ -1928,7 +2187,10 @@ canvas.stats-canvas{display:none}
     box.appendChild(g2);
 
     var g3 = settingsGroup('数据');
-    g3.list.appendChild(setRow('导出备份', '下载 JSON 文件，含班次、报销和设置',
+    g3.list.appendChild(setRow('导出备份',
+      '下载 JSON 文件，含班次、报销、设置和超时规则。' + (state.meta.lastExportAt
+        ? '上次导出：' + dateLabel(C.dateKeyOfISO(state.meta.lastExportAt))
+        : '还没导出过，建议现在导一份'),
       btn('导出', 'btn small-btn', exportJSON)));
     g3.list.appendChild(setRow('导入备份', '支持本应用导出和旧版 WorkBuddy 格式，导入前会确认',
       btn('导入', 'btn small-btn', function () { $('importInput').click(); })));
@@ -1953,10 +2215,8 @@ canvas.stats-canvas{display:none}
     var otBox = el('div', 'grow');
     otBox.appendChild(el('div', 'lab', '加班费规则'));
     otBox.appendChild(el('div', 'desc',
-      '一班 ' + st.standardHours + ' 小时（从装车算起）。超出 1 小时内不算；超 1 小时 100 元；' +
-      '超 1.5 小时 200 元；超 2 小时半班；超 4 小时一班；超 6 小时一班半；超 8 小时两班。' +
-      '正好卡在 1 / 1.5 / 2 / 4 / 6 / 8 小时，按低一档算。手动填的加班费不会被自动改掉，' +
-      '编辑班次时点「按规则重算」才会重算。'));
+      C.overtimeRuleText(st.overtimeRule, st.standardHours) +
+      '规则在上面「超时规则」里能改，编辑班次时点「按规则重算」也会按当前规则算。'));
     otRow.appendChild(otBox);
     helpList.appendChild(otRow);
     var installRow = el('div', 'set-row');
@@ -1983,7 +2243,10 @@ canvas.stats-canvas{display:none}
     var data = C.exportData(state);
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     downloadBlob(blob, '工时打卡备份-' + todayKey() + '.json');
-    toast('备份已导出');
+    state.meta.lastExportAt = new Date().toISOString();
+    state.meta.backupSnoozeUntil = null;
+    save(); renderAll();
+    toast('备份已导出，存好这个文件');
   }
   $('importInput').addEventListener('change', function (e) {
     var file = e.target.files && e.target.files[0];
@@ -2017,7 +2280,8 @@ canvas.stats-canvas{display:none}
               if (r.shiftId && !ids[r.shiftId]) r.shiftId = null;
             });
           }
-          save(); applyTheme(); renderAll();
+          state.meta.onboarded = true;
+          save(); applyTheme(); closeSheet(); renderAll();
           toast('导入完成：' + parsed.shifts.length + ' 条班次');
         });
     }).catch(function () { toast('文件读取失败'); });
@@ -2026,6 +2290,7 @@ canvas.stats-canvas{display:none}
   /* ---------- 启动 ---------- */
   applyTheme();
   renderAll();
+  if (C.needsOnboarding(state)) openOnboarding();
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js').catch(function () {});

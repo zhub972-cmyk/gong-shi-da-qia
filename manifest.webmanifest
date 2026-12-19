@@ -1,0 +1,1 @@
+{"background_color":"#f7f3ec","description":"记录班次、加班费与垫付报销的本地工时打卡工具","display":"standalone","icons":[{"purpose":"any maskable","sizes":"any","src":"icon.svg","type":"image/svg+xml"}],"lang":"zh-CN","name":"工时打卡","orientation":"portrait","scope":"./","short_name":"工时打卡","start_url":"./index.html","theme_color":"#f7f3ec"}

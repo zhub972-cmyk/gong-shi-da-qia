@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>工时打卡</title>
+<meta name="description" content="记录班次、加班费与垫付报销的本地工时打卡工具">
+<meta name="theme-color" content="#f7f3ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工时打卡">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+:root{
+  --bg:#f7f3ec; --card:#fffdf8; --surface2:#efe7d8; --surface3:#e7dcc7;
+  --ink:#2b2721; --muted:#8a7f6f; --line:#e6dbc8;
+  --accent:#c96f4a; --accent-soft:#f6e3d8; --on-accent:#fff8f2;
+  --charcoal:#33302a; --on-charcoal:#f7f3ec;
+  --ok:#5d7d5a; --ok-soft:#e4ecdd; --danger:#b84a3a; --danger-soft:#f7e0da;
+  --shadow:0 10px 30px rgba(80,62,38,.10);
+  --nav-bg:rgba(255,253,248,.88);
+}
+html[data-theme="dark"]{
+  --bg:#211d18; --card:#2c2720; --surface2:#3a332a; --surface3:#474034;
+  --ink:#f2ead9; --muted:#b3a68f; --line:#453c30;
+  --accent:#d98a63; --accent-soft:#4a3428; --on-accent:#2b1c12;
+  --charcoal:#f2ead9; --on-charcoal:#2b2721;
+  --ok:#9fbf97; --ok-soft:#33402e; --danger:#e08a7a; --danger-soft:#4a2d27;
+  --shadow:0 10px 30px rgba(0,0,0,.35);
+  --nav-bg:rgba(44,39,32,.90);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 108px);
+  max-width:580px;margin:0 auto;min-height:100dvh;
+  transition:background .25s,color .25s;
+}
+h1{font-size:28px;margin:0;letter-spacing:.5px}
+h2{font-size:17px;margin:0 0 12px}
+h3{font-size:15px;margin:0 0 8px}
+p{margin:0}
+.sub{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.5}
+.page{display:none}
+.page.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px;margin-bottom:14px;box-shadow:var(--shadow)}
+.muted{color:var(--muted);font-size:13px;line-height:1.55}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+.big-amount{font-size:40px;font-weight:800;line-height:1.1;letter-spacing:.5px}
+.row{display:flex;gap:10px;align-items:center}
+.row.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.stat{background:var(--surface2);border-radius:16px;padding:13px 12px}
+.stat .v{font-size:19px;font-weight:750;line-height:1.25;word-break:break-all}
+.stat .k{color:var(--muted);font-size:12px;margin-top:3px}
+button{font:inherit;border:0;cursor:pointer;color:var(--ink)}
+button:active{opacity:.72}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;
+  padding:12px 18px;background:var(--surface2);font-weight:650;font-size:15px;min-height:46px}
+.btn.primary{background:var(--charcoal);color:var(--on-charcoal)}
+.btn.accent{background:var(--accent);color:var(--on-accent)}
+.btn.danger{background:var(--danger-soft);color:var(--danger)}
+.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn.block{width:100%}
+.btn.small-btn{padding:8px 14px;min-height:38px;font-size:14px}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.big-clock-btn{width:100%;border-radius:999px;padding:20px;font-size:20px;font-weight:800;
+  background:var(--charcoal);color:var(--on-charcoal);margin-top:14px}
+.big-clock-btn.out{background:var(--accent);color:var(--on-accent)}
+.chip{display:inline-flex;align-items:center;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:650;background:var(--surface2);color:var(--muted)}
+.chip.pending{background:var(--accent-soft);color:var(--accent)}
+.chip.done{background:var(--ok-soft);color:var(--ok)}
+.pending-card{cursor:pointer;border-color:var(--accent)}
+.pending-card .big-amount{color:var(--accent)}
+.pending-card.empty{cursor:default;border-color:var(--line)}
+.pending-card.empty .big-amount{color:var(--muted);font-size:24px}
+.month-switch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.month-switch .label{font-size:19px;font-weight:750}
+.arrow-btn{width:42px;height:42px;border-radius:999px;background:var(--card);border:1px solid var(--line);
+  display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+.list-card{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;margin-bottom:14px;box-shadow:var(--shadow)}
+.list-row{padding:15px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.list-row:last-child{border-bottom:0}
+.list-row:active{background:var(--surface2)}
+.list-row .title{font-weight:700;font-size:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list-row .meta{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.55}
+.list-row .money{text-align:right;flex:none}
+.list-row .money .amt{font-weight:780;font-size:17px}
+.group-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:18px 4px 8px}
+.group-head .gname{font-size:16px;font-weight:760}
+.group-head .gsub{color:var(--accent);font-size:13px;font-weight:700;text-align:right}
+.empty-box{text-align:center;color:var(--muted);padding:34px 16px;font-size:14px;line-height:1.7}
+.seg{display:flex;background:var(--surface2);border-radius:999px;padding:4px;gap:4px}
+.seg button{flex:1;border-radius:999px;padding:9px 6px;background:transparent;font-weight:650;font-size:14px;color:var(--muted)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.filter-row{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.filter-row .seg{flex:1;min-width:200px}
+select,input[type="text"],input[type="number"],input[type="date"],input[type="time"],input[type="datetime-local"],textarea{
+  font:inherit;font-size:16px;color:var(--ink);background:var(--surface2);
+  border:1px solid transparent;border-radius:14px;padding:12px 14px;width:100%;outline:none;
+  -webkit-appearance:none;appearance:none}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 55%,calc(100% - 14px) 55%;background-size:6px 6px;background-repeat:no-repeat;padding-right:36px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:64px;line-height:1.5}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--muted);font-weight:650;margin:0 2px 6px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check-row{display:flex;align-items:center;gap:10px;padding:6px 2px;font-size:15px;cursor:pointer}
+.check-row input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+.settings-group{margin-bottom:18px}
+.settings-group>.gtitle{font-size:13px;color:var(--muted);font-weight:700;margin:0 6px 8px;letter-spacing:1px}
+.settings-list{background:var(--card);border:1px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 16px;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .lab{font-size:15px;font-weight:600}
+.set-row .desc{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+.set-row .ctl{flex:none;width:132px}
+.set-row .ctl.wide{width:190px}
+.set-row button.ctl{width:auto}
+.kv{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.kv:last-child{border-bottom:0}
+.kv .k{color:var(--muted)}
+.kv .v{font-weight:700;text-align:right}
+.nav{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(env(safe-area-inset-bottom) + 14px);
+  width:min(540px,calc(100% - 24px));z-index:40;
+  background:var(--nav-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--line);border-radius:999px;box-shadow:0 14px 36px rgba(60,45,25,.20);
+  display:flex;padding:6px;gap:2px}
+.nav button{flex:1;background:transparent;border-radius:999px;padding:7px 0 6px;
+  display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);
+  font-size:11px;font-weight:650;position:relative}
+.nav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{background:var(--surface2);color:var(--ink)}
+.nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:19px;height:19px;padding:0 5px;
+  border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;
+  display:none;align-items:center;justify-content:center}
+.nav .badge.show{display:inline-flex}
+.overlay{position:fixed;inset:0;background:rgba(30,24,16,.45);z-index:60;display:none;
+  align-items:flex-end;justify-content:center}
+.overlay.show{display:flex}
+.sheet{background:var(--bg);width:min(580px,100%);max-height:93dvh;overflow-y:auto;
+  border-radius:26px 26px 0 0;padding:14px 18px calc(env(safe-area-inset-bottom) + 22px);
+  animation:up .22s ease}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+.sheet .grab{width:42px;height:5px;border-radius:999px;background:var(--surface3);margin:0 auto 14px}
+.sheet h2{font-size:20px}
+.sheet-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.sheet-actions .btn{flex:1}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);bottom:calc(env(safe-area-inset-bottom) + 96px);
+  background:var(--charcoal);color:var(--on-charcoal);padding:12px 20px;border-radius:999px;
+  font-size:14px;font-weight:650;z-index:80;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 40px);text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.progress-wrap{background:var(--surface2);border-radius:999px;height:10px;overflow:hidden;margin:12px 0}
+.progress-bar{background:var(--accent);height:100%;width:0%;border-radius:999px;transition:width .3s}
+.ocr-row{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:12px}
+.ocr-row .warn-line{color:var(--danger);font-size:13px;font-weight:650;margin-top:6px;line-height:1.5}
+.timer{font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.hidden{display:none!important}
+.note-box{background:var(--surface2);border-radius:16px;padding:13px 14px;font-size:13px;line-height:1.65;color:var(--muted)}
+.note-box b{color:var(--ink)}
+canvas.stats-canvas{display:none}
+@media (max-width:380px){.grid3{grid-template-columns:1fr 1fr}.big-amount{font-size:34px}.timer{font-size:38px}}
+</style>
+</head>
+<body>
+
+<!-- ===== 打卡 ===== -->
+<section class="page active" id="page-check">
+  <div class="topbar">
+    <div><h1>工时打卡</h1><p class="sub" id="todayLine"></p></div>
+    <button class="btn ghost small-btn" id="themeToggleBtn" type="button">深色</button>
+  </div>
+  <div id="checkContent"></div>
+</section>
+
+<!-- ===== 记录 ===== -->
+<section class="page" id="page-records">
+  <div class="topbar"><div><h1>记录</h1><p class="sub">点任意一条班次可以编辑</p></div></div>
+  <div class="month-switch">
+    <button class="arrow-btn" id="recPrev" type="button" aria-label="上个月">‹</button>
+    <div class="label" id="recMonthLabel"></div>
+    <button class="arrow-btn" id="recNext" type="button" aria-label="下个月">›</button>
+  </div>
+  <div id="recordsContent"></div>
+</section>
+
+<!-- ===== 报销 ===== -->
+<section class="page" id="page-reimb">
+  <div class="topbar"><div><h1>报销</h1><p class="sub">自己先垫的钱，记在这里等报销</p></div></div>
+  <div id="reimbSummary"></div>
+  <div class="filter-row">
+    <div class="seg" id="reimbMonthSeg">
+      <button type="button" data-v="month" class="on">本月</button>
+      <button type="button" data-v="all">全部月份</button>
+    </div>
+    <div class="seg" id="reimbStatusSeg">
+      <button type="button" data-v="all" class="on">全部</button>
+      <button type="button" data-v="pending">待报销</button>
+      <button type="button" data-v="reimbursed">已报销</button>
+    </div>
+  </div>
+  <div class="row" style="margin-bottom:14px;flex-wrap:wrap">
+    <button class="btn primary grow" id="reimbAddBtn" type="button">＋ 手动添加</button>
+    <button class="btn accent grow" id="ocrBtn" type="button">截图识别添加</button>
+  </div>
+  <div class="row" style="margin-bottom:6px">
+    <button class="btn ghost small-btn" id="mergeBtn" type="button">一键合并同日同组同类待报销</button>
+  </div>
+  <p class="small" style="margin:8px 2px 4px">截图只在这台手机上识别，不会上传到任何服务器。首次使用需要联网下载识别库。</p>
+  <div id="reimbContent"></div>
+  <input type="file" id="ocrInput" accept="image/*" multiple class="hidden">
+</section>
+
+<!-- ===== 统计 ===== -->
+<section class="page" id="page-stats">
+  <div class="topbar"><div><h1>统计</h1><p class="sub">报销汇总只在本页显示，不会进统计图片</p></div></div>
+  <div class="month-switch">
+    <button class="arrow-btn" id="statPrev" type="button" aria-label="上个月">‹</button>
+    <div class="label" id="statMonthLabel"></div>
+    <button class="arrow-btn" id="statNext" type="button" aria-label="下个月">›</button>
+  </div>
+  <div id="statsContent"></div>
+  <button class="btn primary block" id="statsImgBtn" type="button">生成统计图片</button>
+  <canvas class="stats-canvas" id="statsCanvas" width="1080" height="1400"></canvas>
+</section>
+
+<!-- ===== 设置 ===== -->
+<section class="page" id="page-settings">
+  <div class="topbar"><div><h1>设置</h1><p class="sub">数据只保存在这台手机的浏览器里</p></div></div>
+  <div id="settingsContent"></div>
+  <input type="file" id="importInput" accept=".json,application/json" class="hidden">
+</section>
+
+<!-- ===== 底部导航 ===== -->
+<nav class="nav" id="mainNav">
+  <button type="button" data-page="check" class="on">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>打卡</button>
+  <button type="button" data-page="records">
+    <svg viewBox="0 0 24 24"><path d="M6 3.5h12V20l-2-1.6L14 20l-2-1.6L10 20l-2-1.6L6 20z"/><path d="M9 8h6M9 11.5h6"/></svg>记录</button>
+  <button type="button" data-page="reimb">
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/></svg>报销
+    <span class="badge" id="reimbBadge">0</span></button>
+  <button type="button" data-page="stats">
+    <svg viewBox="0 0 24 24"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8M3 20h18"/></svg>统计</button>
+  <button type="button" data-page="settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v2.6M12 17.9v2.6M3.5 12h2.6M17.9 12h2.6M6 6l1.8 1.8M16.2 16.2L18 18M18 6l-1.8 1.8M7.8 16.2L6 18"/></svg>设置</button>
+</nav>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"><div class="grab"></div><div id="sheetBody"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script id="core">
+/* ===== 纯逻辑核心（无 DOM，可被 Node 抽取测试） ===== */
+(function (global) {
+  'use strict';
+
+  var CATEGORY_LABELS = { truck: '拉器材车', taxi: '打车', meal: '餐饮', other: '其他' };
+  var CATEGORY_SHORT = { truck: '拉货', taxi: '打车', meal: '餐饮', other: '其他' };
+  var DEFAULT_THEME_TIMES = { winterLight: '06:00', winterDark: '17:00', summerLight: '05:00', summerDark: '18:00' };
+
+  function defaultSettings() {
+    return {
+      baseSalary: 1000, defaultShiftFee: 450, standardHours: 16,
+      themeMode: 'auto', manualTheme: null, manualUntil: null,
+      themeTimes: Object.assign({}, DEFAULT_THEME_TIMES)
+    };
+  }
+  function defaultState() {
+    return { settings: defaultSettings(), shifts: [], reimbursements: [], openShift: null };
+  }
+  function num(v, fallback) {
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    return isFinite(n) ? n : (fallback || 0);
+  }
+  function round2(n) { return Math.round((num(n) + Number.EPSILON) * 100) / 100; }
+  function trimAmount(n) {
+    var r = round2(n);
+    return Number.isInteger(r) ? String(r) : r.toFixed(2);
+  }
+  function formatMoney(n) { return '¥' + trimAmount(n); }
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function dateKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function monthKeyOfDate(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1); }
+  function monthKeyOfISO(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? String(iso).slice(0, 7) : monthKeyOfDate(d);
+  }
+  function dateKeyOfISO(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? String(iso).slice(0, 10) : dateKey(d);
+  }
+
+  /* ---- 加班费（Ray 的阶梯规则）----
+     standard 小时为一班；超出部分：
+     ≤1h 0；>1h 100；>1.5h 200；>2h 0.5班；>4h 1班；>6h 1.5班；>8h 2班。
+     正好 1/1.5/2/4/6/8 小时停留在低一档（全部用 > 比较）。 */
+  function calcOvertime(durationHours, baseFee, standardHours) {
+    var std = num(standardHours, 16) || 16;
+    var fee = num(baseFee, 0);
+    var ot = Math.round((num(durationHours, 0) - std) * 1e6) / 1e6;
+    if (ot <= 1) return 0;
+    if (ot <= 1.5) return 100;
+    if (ot <= 2) return 200;
+    if (ot <= 4) return round2(0.5 * fee);
+    if (ot <= 6) return round2(1 * fee);
+    if (ot <= 8) return round2(1.5 * fee);
+    return round2(2 * fee);
+  }
+  function durationHours(startISO, endISO) {
+    var a = new Date(startISO).getTime(), b = new Date(endISO).getTime();
+    if (!isFinite(a) || !isFinite(b)) return 0;
+    return Math.max(0, (b - a) / 3600000);
+  }
+
+  /* ---- 主题：固定季节时间，不用定位 ---- */
+  function isWinterMonth(month1to12) { return month1to12 >= 10 || month1to12 <= 3; }
+  function seasonOf(date) { return isWinterMonth(date.getMonth() + 1) ? 'winter' : 'summer'; }
+  function timesFor(date, themeTimes) {
+    var t = Object.assign({}, DEFAULT_THEME_TIMES, themeTimes || {});
+    return seasonOf(date) === 'winter'
+      ? { light: t.winterLight, dark: t.winterDark }
+      : { light: t.summerLight, dark: t.summerDark };
+  }
+  function minutesOf(hhmm) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
+    return m ? (+m[1]) * 60 + (+m[2]) : 0;
+  }
+  function autoTheme(date, themeTimes) {
+    var t = timesFor(date, themeTimes);
+    var mins = date.getHours() * 60 + date.getMinutes();
+    return (mins >= minutesOf(t.light) && mins < minutesOf(t.dark)) ? 'light' : 'dark';
+  }
+  function nextAutoPoint(date, themeTimes) {
+    var best = null;
+    for (var off = 0; off <= 3; off++) {
+      var day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + off);
+      var t = timesFor(day, themeTimes);
+      [t.light, t.dark].forEach(function (hhmm) {
+        var cand = new Date(day.getFullYear(), day.getMonth(), day.getDate(),
+          Math.floor(minutesOf(hhmm) / 60), minutesOf(hhmm) % 60, 0, 0);
+        if (cand > date && (!best || cand < best)) best = cand;
+      });
+    }
+    return best;
+  }
+  function effectiveTheme(settings, date) {
+    settings = settings || defaultSettings();
+    date = date || new Date();
+    if (settings.manualTheme && settings.manualUntil && date < new Date(settings.manualUntil)) {
+      return settings.manualTheme;
+    }
+    if (settings.themeMode === 'light' || settings.themeMode === 'dark') return settings.themeMode;
+    return autoTheme(date, settings.themeTimes);
+  }
+
+  /* ---- 报销分类 / 状态归一化 ---- */
+  function normalizeCategory(v) {
+    var s = String(v || '').trim();
+    if (CATEGORY_LABELS[s]) return s;
+    if (/拉器材|拉货|货拉拉|货运|truck/i.test(s)) return 'truck';
+    if (/打车|出租|滴滴|taxi/i.test(s)) return 'taxi';
+    if (/餐|外卖|饭|meal/i.test(s)) return 'meal';
+    return 'other';
+  }
+  function normalizeStatus(v) {
+    var s = String(v || '').trim();
+    if (s === 'reimbursed' || /已报销|已报/.test(s)) return 'reimbursed';
+    return 'pending';
+  }
+
+  /* ---- 合并：同 date+groupName+category 合成一笔 ---- */
+  function mergeItems(items) {
+    var order = [], byKey = {};
+    (items || []).forEach(function (it) {
+      var key = [it.date || '', it.groupName || '', it.category || 'other'].join('|');
+      if (!byKey[key]) {
+        byKey[key] = Object.assign({}, it, {
+          amount: round2(it.amount), _amounts: [round2(it.amount)], _count: 1,
+          _notes: it.note ? [it.note] : [],
+          _warnings: (it.warnings || []).slice()
+        });
+        order.push(byKey[key]);
+      } else {
+        var m = byKey[key];
+        m.amount = round2(m.amount + num(it.amount));
+        m._amounts.push(round2(it.amount));
+        m._count += 1;
+        if (it.note && m._notes.indexOf(it.note) < 0) m._notes.push(it.note);
+        (it.warnings || []).forEach(function (w) { if (m._warnings.indexOf(w) < 0) m._warnings.push(w); });
+        if (!m.shiftId && it.shiftId) m.shiftId = it.shiftId;
+        if (!m.id && it.id) m.id = it.id;
+      }
+    });
+    order.forEach(function (m) {
+      if (m._count > 1) {
+        var short = CATEGORY_SHORT[m.category] || '其他';
+        m.note = short + m._count + '笔合并：' + m._amounts.map(trimAmount).join('+');
+        var extra = m._notes.filter(function (n) { return n.indexOf('笔合并') < 0; });
+        if (extra.length) m.note += '（' + extra.join('；') + '）';
+      }
+      m.warnings = m._warnings;
+      delete m._amounts; delete m._notes; delete m._warnings;
+      m.mergedCount = m._count; delete m._count;
+    });
+    return order;
+  }
+
+  /* ---- OCR 文本解析 ---- */
+  function parseOCRDate(text, now) {
+    now = now || new Date();
+    var m = /(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(text);
+    if (m) return m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]);
+    m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(text);
+    if (m) return m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]);
+    m = /(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(text);
+    if (m) return now.getFullYear() + '-' + pad2(+m[1]) + '-' + pad2(+m[2]);
+    return null;
+  }
+  function parseOCRAmount(text) {
+    var lines = String(text || '').split(/\r?\n/);
+    var best = null;
+    lines.forEach(function (line, li) {
+      if (/优惠|余额|原价|立减|红包抵扣|折扣|积分|免单/.test(line) && !/实付|实际支付|支付金额|付款金额|合计|总计/.test(line)) return;
+      var score = 10;
+      if (/实付|实际支付|支付金额|付款金额|实收/.test(line)) score = 100;
+      else if (/合计|总计|应付|总金额|订单金额/.test(line)) score = 90;
+      else if (/支付|付款/.test(line)) score = 80;
+      else if (/[¥￥]|Y(?=\s*\d)|半(?=\s*\d)/.test(line)) score = 70;
+      else if (/金额|费用|车费|运费|价格/.test(line)) score = 60;
+      var re = /([¥￥]|Y|半)?\s*(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/g;
+      var m;
+      while ((m = re.exec(line)) !== null) {
+        var raw = m[2], val = parseFloat(raw.replace(/,/g, ''));
+        if (!isFinite(val) || val <= 0 || val >= 100000) continue;
+        var before = line.slice(Math.max(0, m.index - 1), m.index);
+        var after = line.slice(m.index + m[0].length, m.index + m[0].length + 2);
+        if (before === ':' || before === '：' || after.charAt(0) === ':' || after.charAt(0) === '：') continue; // 时间
+        if (/^(19|20)\d{2}$/.test(raw) && /年|[-/.]/.test(line)) continue; // 年份
+        if (/^\d{7,}$/.test(raw)) continue; // 订单号等长数字
+        if (/月|日/.test(after)) continue; // 日期里的月/日
+        var s = score + (m[1] ? 5 : 0) + (raw.indexOf('.') >= 0 ? 3 : 0) + (/元/.test(after) ? 4 : 0);
+        if (!best || s > best.score || (s === best.score && li > best.line)) {
+          best = { amount: round2(val), score: s, line: li };
+        }
+      }
+    });
+    return best ? best.amount : null;
+  }
+  function parseOCRCategory(text) {
+    if (/货拉拉|拉货|依维柯|小拉|快送|货运|搬家|拉器材/.test(text)) return 'truck';
+    if (/滴滴|高德|打车|出租|网约车|曹操出行|T3出行|首汽约车/.test(text)) return 'taxi';
+    if (/美团外卖|饿了么|外卖|餐|饭|咖啡|奶茶|食堂/.test(text)) return 'meal';
+    return 'other';
+  }
+  function parseOCRNote(text, category) {
+    var parts = [];
+    var merchant = /(货拉拉|滴滴(?:出行)?|高德(?:打车|地图)?|美团外卖|饿了么|依维柯)/.exec(text);
+    if (merchant) parts.push(merchant[1]);
+    var lines = String(text || '').split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      if (/→|->|➔/.test(lines[i]) && lines[i].trim().length >= 4) {
+        parts.push(lines[i].trim().replace(/\s+/g, ' ').slice(0, 40));
+        break;
+      }
+    }
+    var time = /(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?/.exec(text);
+    if (time) parts.push(pad2(+time[1]) + ':' + time[2]);
+    return parts.join(' ');
+  }
+  function parseOCRText(text, now) {
+    now = now || new Date();
+    var t = String(text || '');
+    var category = parseOCRCategory(t);
+    return {
+      amount: parseOCRAmount(t),
+      date: parseOCRDate(t, now) || dateKey(now),
+      dateFound: !!parseOCRDate(t, now),
+      category: category,
+      note: parseOCRNote(t, category)
+    };
+  }
+
+  /* ---- 月度统计（不含报销） ---- */
+  function monthStats(shifts, month, settings) {
+    settings = settings || defaultSettings();
+    var list = (shifts || []).filter(function (s) {
+      return !s.archived && s.endTime && monthKeyOfISO(s.startTime) === month;
+    });
+    var totalHours = 0, otHours = 0, baseFees = 0, otFees = 0, otCount = 0;
+    list.forEach(function (s) {
+      var d = durationHours(s.startTime, s.endTime);
+      totalHours += d;
+      var ot = Math.max(0, d - (num(settings.standardHours, 16) || 16));
+      otHours += ot;
+      if (ot > 0) otCount += 1;
+      baseFees += num(s.baseFee); otFees += num(s.overtimeFee);
+    });
+    return {
+      count: list.length,
+      totalHours: Math.round(totalHours * 100) / 100,
+      overtimeHours: Math.round(otHours * 100) / 100,
+      overtimeCount: otCount,
+      baseSalary: num(settings.baseSalary),
+      baseFees: round2(baseFees), overtimeFees: round2(otFees),
+      salary: round2(num(settings.baseSalary) + baseFees + otFees),
+      avgPerShift: list.length ? round2((baseFees + otFees) / list.length) : 0
+    };
+  }
+
+  /* ---- 导出 / 导入 ---- */
+  function exportData(state) {
+    return {
+      app: 'gong-shi-da-qia', version: 4, exportedAt: new Date().toISOString(),
+      settings: {
+        baseSalary: num(state.settings.baseSalary),
+        defaultShiftFee: num(state.settings.defaultShiftFee),
+        standardHours: num(state.settings.standardHours, 16),
+        themeMode: state.settings.themeMode || 'auto',
+        themeTimes: Object.assign({}, DEFAULT_THEME_TIMES, state.settings.themeTimes || {})
+      },
+      shifts: (state.shifts || []).map(function (s) {
+        return {
+          ref: s.id, groupName: s.groupName || '', startTime: s.startTime, endTime: s.endTime || null,
+          baseFee: num(s.baseFee), overtimeFee: num(s.overtimeFee),
+          overtimeManual: !!s.overtimeManual, note: s.note || '', archived: !!s.archived
+        };
+      }),
+      reimbursements: (state.reimbursements || []).map(function (r) {
+        return {
+          shiftRef: r.shiftId || null, date: r.date, groupName: r.groupName || '',
+          category: r.category || 'other', amount: round2(r.amount), note: r.note || '',
+          status: r.status === 'reimbursed' ? 'reimbursed' : 'pending'
+        };
+      })
+    };
+  }
+
+  function parseImport(data, opts) {
+    opts = opts || {};
+    var counter = 0;
+    var idGen = opts.idGen || function () {
+      counter += 1;
+      return 'id-' + Date.now().toString(36) + '-' + counter + '-' + Math.random().toString(36).slice(2, 8);
+    };
+    if (!data || typeof data !== 'object' || !Array.isArray(data.shifts)) {
+      throw new Error('文件格式不对：没有找到 shifts 列表');
+    }
+    var rawSettings = data.settings || {};
+    var settings = defaultSettings();
+    settings.baseSalary = num(rawSettings.baseSalary, settings.baseSalary);
+    settings.defaultShiftFee = num(
+      rawSettings.defaultShiftFee != null ? rawSettings.defaultShiftFee : rawSettings.defaultPayRate,
+      settings.defaultShiftFee);
+    settings.standardHours = num(rawSettings.standardHours, 16) || 16;
+    if (rawSettings.themeMode) settings.themeMode = rawSettings.themeMode;
+    if (rawSettings.themeTimes) settings.themeTimes = Object.assign({}, DEFAULT_THEME_TIMES, rawSettings.themeTimes);
+
+    var isOld = data.shifts.some(function (s) { return s && (s.clockIn || s.clockOut); }) ||
+      (Array.isArray(data.archives) && data.app !== 'gong-shi-da-qia' && !data.version);
+    var shifts = [], refMap = {};
+
+    function addShift(s, archivedFlag) {
+      var start = s.startTime || s.clockIn || null;
+      var end = s.endTime || s.clockOut || null;
+      if (!start) return;
+      var baseFee = num(s.baseFee != null ? s.baseFee : s.payRate, settings.defaultShiftFee);
+      var manual = false, otFee;
+      if (s.overtimePayOverride != null && s.overtimePayOverride !== '') {
+        otFee = num(s.overtimePayOverride); manual = true;
+      } else if (s.overtimeManual || s.overtimeFee != null) {
+        otFee = num(s.overtimeFee); manual = !!s.overtimeManual;
+      } else {
+        otFee = end ? calcOvertime(durationHours(start, end), baseFee, settings.standardHours) : 0;
+      }
+      var id = idGen();
+      if (s.ref != null) refMap[s.ref] = id;
+      if (s.id != null && refMap[s.id] == null) refMap[s.id] = id;
+      shifts.push({
+        id: id, groupName: s.groupName || '', startTime: start, endTime: end,
+        baseFee: baseFee, overtimeFee: round2(otFee), overtimeManual: manual,
+        note: s.note || '', archived: archivedFlag != null ? !!archivedFlag : !!s.archived
+      });
+    }
+    data.shifts.forEach(function (s) { if (s) addShift(s, null); });
+    if (Array.isArray(data.archives)) {
+      data.archives.forEach(function (a) {
+        if (!a) return;
+        if (Array.isArray(a.shifts)) a.shifts.forEach(function (s) { if (s) addShift(s, true); });
+        else if (a.clockIn || a.startTime) addShift(a, true);
+      });
+    }
+
+    var reimbursements = null;
+    if (Array.isArray(data.reimbursements)) {
+      reimbursements = data.reimbursements.filter(Boolean).map(function (r) {
+        return {
+          id: idGen(),
+          date: r.date || dateKey(new Date()),
+          groupName: r.groupName || '',
+          category: normalizeCategory(r.category),
+          amount: round2(r.amount),
+          note: r.note || '',
+          status: normalizeStatus(r.status),
+          shiftId: (r.shiftRef != null && refMap[r.shiftRef]) ? refMap[r.shiftRef] : null
+        };
+      });
+    }
+    return { format: isOld ? 'old' : 'new', settings: settings, shifts: shifts, reimbursements: reimbursements };
+  }
+
+  global.GongShiCore = {
+    CATEGORY_LABELS: CATEGORY_LABELS, CATEGORY_SHORT: CATEGORY_SHORT,
+    DEFAULT_THEME_TIMES: DEFAULT_THEME_TIMES,
+    defaultSettings: defaultSettings, defaultState: defaultState,
+    num: num, round2: round2, trimAmount: trimAmount, formatMoney: formatMoney,
+    escapeHtml: escapeHtml, pad2: pad2, dateKey: dateKey,
+    monthKeyOfDate: monthKeyOfDate, monthKeyOfISO: monthKeyOfISO, dateKeyOfISO: dateKeyOfISO,
+    calcOvertime: calcOvertime, durationHours: durationHours,
+    isWinterMonth: isWinterMonth, seasonOf: seasonOf, autoTheme: autoTheme,
+    nextAutoPoint: nextAutoPoint, effectiveTheme: effectiveTheme,
+    normalizeCategory: normalizeCategory, normalizeStatus: normalizeStatus,
+    mergeItems: mergeItems,
+    parseOCRText: parseOCRText, parseOCRAmount: parseOCRAmount,
+    parseOCRDate: parseOCRDate, parseOCRCategory: parseOCRCategory,
+    monthStats: monthStats, exportData: exportData, parseImport: parseImport
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+
+<script>
+/* ===== 应用层 ===== */
+(function () {
+  'use strict';
+  var C = window.GongShiCore;
+  var LS_KEY = 'gongshidaqia_v1';
+  var WEEK = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function btn(label, cls, onClick) {
+    var b = el('button', cls || 'btn', label);
+    b.type = 'button';
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+  function uid() {
+    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+  }
+  function pad2(n) { return C.pad2(n); }
+  function todayKey() { return C.dateKey(new Date()); }
+  function curMonth() { return C.monthKeyOfDate(new Date()); }
+  function monthLabel(m) {
+    var p = m.split('-');
+    return p[0] + '年' + (+p[1]) + '月';
+  }
+  function addMonth(m, delta) {
+    var p = m.split('-'), d = new Date(+p[0], +p[1] - 1 + delta, 1);
+    return C.monthKeyOfDate(d);
+  }
+  function dateLabel(dateStr) {
+    var d = new Date(dateStr + 'T00:00:00');
+    if (isNaN(d)) return dateStr;
+    return (+dateStr.slice(5, 7)) + '月' + (+dateStr.slice(8, 10)) + '日 ' + WEEK[d.getDay()];
+  }
+  function timeLabel(iso) {
+    var d = new Date(iso);
+    return isNaN(d) ? '' : pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function dateTimeLabel(iso) {
+    return dateLabel(C.dateKeyOfISO(iso)) + ' ' + timeLabel(iso);
+  }
+  function durationText(hours) {
+    var mins = Math.round(hours * 60);
+    var h = Math.floor(mins / 60), m = mins % 60;
+    if (h === 0) return m + '分钟';
+    return h + '小时' + (m ? m + '分' : '');
+  }
+  function toLocalInput(isoOrDate) {
+    var d = isoOrDate instanceof Date ? isoOrDate : new Date(isoOrDate);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+      'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fromLocalInput(v) {
+    var d = new Date(v);
+    return isNaN(d) ? null : d.toISOString();
+  }
+  function money(n) { return C.formatMoney(n); }
+
+  /* ---------- 状态 ---------- */
+  var state = loadState();
+  function loadState() {
+    try {
+      var raw = localStorage.getItem(LS_KEY);
+      if (!raw) return C.defaultState();
+      var data = JSON.parse(raw);
+      var s = C.defaultState();
+      if (data.settings) {
+        Object.assign(s.settings, data.settings);
+        s.settings.themeTimes = Object.assign({}, C.DEFAULT_THEME_TIMES,
+          (data.settings && data.settings.themeTimes) || {});
+      }
+      if (Array.isArray(data.shifts)) s.shifts = data.shifts;
+      if (Array.isArray(data.reimbursements)) s.reimbursements = data.reimbursements;
+      if (data.openShift && data.openShift.startTime) s.openShift = data.openShift;
+      return s;
+    } catch (e) { return C.defaultState(); }
+  }
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+    catch (e) { toast('保存失败，手机存储可能满了'); }
+  }
+  function knownGroups() {
+    var seen = {}, out = [];
+    state.shifts.concat(state.reimbursements).forEach(function (x) {
+      if (x.groupName && !seen[x.groupName]) { seen[x.groupName] = 1; out.push(x.groupName); }
+    });
+    if (state.openShift && state.openShift.groupName && !seen[state.openShift.groupName]) {
+      out.unshift(state.openShift.groupName);
+    }
+    return out;
+  }
+
+  /* ---------- 主题 ---------- */
+  function applyTheme() {
+    var now = new Date();
+    if (state.settings.manualTheme && state.settings.manualUntil &&
+        now >= new Date(state.settings.manualUntil)) {
+      state.settings.manualTheme = null;
+      state.settings.manualUntil = null;
+      save();
+    }
+    var theme = C.effectiveTheme(state.settings, now);
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name="theme-color"]')
+      .setAttribute('content', theme === 'dark' ? '#211d18' : '#f7f3ec');
+    $('themeToggleBtn').textContent = theme === 'dark' ? '浅色' : '深色';
+    return theme;
+  }
+  $('themeToggleBtn').addEventListener('click', function () {
+    var cur = C.effectiveTheme(state.settings, new Date());
+    state.settings.manualTheme = cur === 'dark' ? 'light' : 'dark';
+    var next = C.nextAutoPoint(new Date(), state.settings.themeTimes);
+    state.settings.manualUntil = next ? next.toISOString() : null;
+    save(); applyTheme();
+    toast('已切换，到' + (next ? timeLabel(next.toISOString()) : '下个时段') + '自动恢复');
+    if ($('page-settings').classList.contains('active')) renderSettings();
+  });
+
+  /* ---------- 弹层 / 提示 ---------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function openSheet(build) {
+    var body = $('sheetBody');
+    body.replaceChildren();
+    build(body);
+    $('overlay').classList.add('show');
+    $('sheet').scrollTop = 0;
+  }
+  function closeSheet() { $('overlay').classList.remove('show'); }
+  $('overlay').addEventListener('click', function (e) {
+    if (e.target === $('overlay')) closeSheet();
+  });
+  function confirmSheet(title, text, confirmLabel, danger, onConfirm) {
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, title));
+      var p = el('p', 'muted', text);
+      p.style.margin = '8px 0 4px';
+      body.appendChild(p);
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('取消', 'btn', closeSheet));
+      actions.appendChild(btn(confirmLabel, 'btn ' + (danger ? 'danger' : 'primary'), function () {
+        closeSheet(); onConfirm();
+      }));
+      body.appendChild(actions);
+    });
+  }
+  function field(labelText, input) {
+    var f = el('div', 'field');
+    f.appendChild(el('label', null, labelText));
+    f.appendChild(input);
+    return f;
+  }
+  function textInput(value, type, placeholder) {
+    var i = document.createElement('input');
+    i.type = type || 'text';
+    if (value != null) i.value = value;
+    if (placeholder) i.placeholder = placeholder;
+    if (type === 'number') { i.inputMode = 'decimal'; i.step = '0.01'; }
+    return i;
+  }
+  function groupInput(value) {
+    var i = textInput(value || '', 'text', '例如：某剧组 / 某项目');
+    var listId = 'groupList-' + Math.random().toString(36).slice(2, 8);
+    i.setAttribute('list', listId);
+    var dl = document.createElement('datalist');
+    dl.id = listId;
+    knownGroups().forEach(function (g) {
+      var o = document.createElement('option');
+      o.value = g; dl.appendChild(o);
+    });
+    var wrap = el('div');
+    wrap.appendChild(i); wrap.appendChild(dl);
+    wrap.input = i;
+    return wrap;
+  }
+  function categorySelect(value) {
+    var s = document.createElement('select');
+    Object.keys(C.CATEGORY_LABELS).forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = C.CATEGORY_LABELS[k];
+      if (k === value) o.selected = true;
+      s.appendChild(o);
+    });
+    return s;
+  }
+
+  /* ---------- 导航 ---------- */
+  var currentPage = 'check';
+  function showPage(page) {
+    currentPage = page;
+    ['check', 'records', 'reimb', 'stats', 'settings'].forEach(function (p) {
+      $('page-' + p).classList.toggle('active', p === page);
+    });
+    document.querySelectorAll('#mainNav button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-page') === page);
+    });
+    window.scrollTo(0, 0);
+    renderPage(page);
+  }
+  document.querySelectorAll('#mainNav button').forEach(function (b) {
+    b.addEventListener('click', function () { showPage(b.getAttribute('data-page')); });
+  });
+  function renderPage(page) {
+    if (page === 'check') renderCheck();
+    else if (page === 'records') renderRecords();
+    else if (page === 'reimb') renderReimb();
+    else if (page === 'stats') renderStats();
+    else if (page === 'settings') renderSettings();
+    renderBadge();
+  }
+  function renderAll() { renderPage(currentPage); }
+  function pendingReimb() {
+    return state.reimbursements.filter(function (r) { return r.status === 'pending'; });
+  }
+  function renderBadge() {
+    var n = pendingReimb().length;
+    var badge = $('reimbBadge');
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('show', n > 0);
+  }
+
+  /* ---------- 打卡页 ---------- */
+  function renderCheck() {
+    var now = new Date();
+    $('todayLine').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' +
+      now.getDate() + '日 ' + WEEK[now.getDay()];
+    var box = $('checkContent');
+    box.replaceChildren();
+
+    var statusCard = el('div', 'card');
+    if (state.openShift) {
+      var o = state.openShift;
+      var head = el('div', 'row between');
+      head.appendChild(el('h2', null, '正在上班'));
+      head.appendChild(el('span', 'chip pending', o.groupName || '未分组'));
+      statusCard.appendChild(head);
+      statusCard.appendChild(el('p', 'muted', '上班时间：' + dateTimeLabel(o.startTime) +
+        ' · 班费 ' + money(o.baseFee)));
+      var timer = el('div', 'timer', '--:--:--');
+      timer.id = 'elapsedTimer';
+      timer.style.margin = '12px 0 4px';
+      statusCard.appendChild(timer);
+      var exp = el('p', 'muted', '');
+      exp.id = 'expectedOT';
+      statusCard.appendChild(exp);
+      var outBtn = btn('下班打卡', 'big-clock-btn out', openClockOut);
+      statusCard.appendChild(outBtn);
+      var cancelRow = el('div', 'row');
+      cancelRow.style.marginTop = '10px';
+      cancelRow.appendChild(btn('取消这次打卡', 'btn ghost small-btn grow', function () {
+        confirmSheet('取消这次打卡？', '这条未下班的记录会被删掉，不计入工资。', '确认取消', true, function () {
+          state.openShift = null; save(); renderAll(); toast('已取消');
+        });
+      }));
+      statusCard.appendChild(cancelRow);
+    } else {
+      var todayShifts = state.shifts.filter(function (s) {
+        return !s.archived && s.endTime && C.dateKeyOfISO(s.startTime) === todayKey();
+      });
+      statusCard.appendChild(el('h2', null, '今日状态'));
+      if (todayShifts.length) {
+        var total = todayShifts.reduce(function (a, s) { return a + C.num(s.baseFee) + C.num(s.overtimeFee); }, 0);
+        statusCard.appendChild(el('p', 'muted', '今天已完成 ' + todayShifts.length +
+          ' 班，班费加加班费共 ' + money(total) + '。'));
+        todayShifts.forEach(function (s) {
+          statusCard.appendChild(el('p', 'muted', '· ' + (s.groupName || '未分组') + ' ' +
+            timeLabel(s.startTime) + '–' + timeLabel(s.endTime) + '，' +
+            money(C.num(s.baseFee) + C.num(s.overtimeFee))));
+        });
+      } else {
+        statusCard.appendChild(el('p', 'muted', '今天还没打卡。开工前点下面按钮，从装车开始算。'));
+      }
+      statusCard.appendChild(btn('上班打卡', 'big-clock-btn', openClockIn));
+    }
+    box.appendChild(statusCard);
+
+    var pending = pendingReimb();
+    var pTotal = pending.reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+    var pCard = el('div', 'card pending-card' + (pending.length ? '' : ' empty'));
+    pCard.appendChild(el('p', 'muted', '待报销（自己垫的钱）'));
+    pCard.appendChild(el('div', 'big-amount', pending.length ? money(pTotal) : '暂无待报销'));
+    pCard.appendChild(el('p', 'muted', pending.length
+      ? '共 ' + pending.length + ' 笔没报回来，点这里去报销页看'
+      : '垫了钱记得记到报销页，别自己吃亏'));
+    if (pending.length) pCard.addEventListener('click', function () { showPage('reimb'); });
+    box.appendChild(pCard);
+
+    var stats = C.monthStats(state.shifts, curMonth(), state.settings);
+    var mCard = el('div', 'card');
+    mCard.appendChild(el('h2', null, monthLabel(curMonth()) + '汇总'));
+    var grid = el('div', 'grid3');
+    [['本月班次', stats.count + ' 班'], ['本月工资', money(stats.salary)],
+     ['加班费合计', money(stats.overtimeFees)]].forEach(function (pair) {
+      var st = el('div', 'stat');
+      st.appendChild(el('div', 'v', pair[1]));
+      st.appendChild(el('div', 'k', pair[0]));
+      grid.appendChild(st);
+    });
+    mCard.appendChild(grid);
+    mCard.appendChild(el('p', 'small', '本月工资 = 底薪 ' + money(stats.baseSalary) +
+      ' + 班费 ' + money(stats.baseFees) + ' + 加班费 ' + money(stats.overtimeFees)));
+    box.appendChild(mCard);
+
+    var actions = el('div', 'row');
+    actions.appendChild(btn('手动补一班', 'btn grow', function () { openShiftForm(null); }));
+    actions.appendChild(btn('重置本月', 'btn danger grow', function () {
+      var n = state.shifts.filter(function (s) {
+        return !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
+      }).length;
+      confirmSheet('重置本月？',
+        '会删掉本月全部 ' + n + ' 条未归档班次记录（报销记录保留，归档的班次不受影响）。删了找不回来，建议先去设置里导出备份。',
+        '确认重置', true, function () {
+          var removed = {};
+          state.shifts = state.shifts.filter(function (s) {
+            var del = !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
+            if (del) removed[s.id] = 1;
+            return !del;
+          });
+          state.reimbursements.forEach(function (r) { if (removed[r.shiftId]) r.shiftId = null; });
+          save(); renderAll(); toast('本月已重置');
+        });
+    }));
+    box.appendChild(actions);
+    updateTimer();
+  }
+  function updateTimer() {
+    var t = $('elapsedTimer');
+    if (!t || !state.openShift) return;
+    var ms = Date.now() - new Date(state.openShift.startTime).getTime();
+    if (ms < 0) ms = 0;
+    var sec = Math.floor(ms / 1000);
+    t.textContent = pad2(Math.floor(sec / 3600)) + ':' + pad2(Math.floor(sec % 3600 / 60)) + ':' + pad2(sec % 60);
+    var hours = ms / 3600000;
+    var ot = C.calcOvertime(hours, state.openShift.baseFee, state.settings.standardHours);
+    var exp = $('expectedOT');
+    if (exp) {
+      exp.textContent = '已工作 ' + durationText(hours) + '（一班 ' + state.settings.standardHours +
+        ' 小时），现在下班预计加班费 ' + money(ot);
+    }
+  }
+  setInterval(function () { updateTimer(); }, 1000);
+  setInterval(function () { applyTheme(); }, 30000);
+
+  function openClockIn() {
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, '上班打卡'));
+      body.appendChild(el('p', 'muted', '从装车开始算时间。'));
+      var gWrap = groupInput(knownGroups()[0] || '');
+      var fee = textInput(state.settings.defaultShiftFee, 'number');
+      var start = textInput(toLocalInput(new Date()), 'datetime-local');
+      var note = textInput('', 'text', '可不填');
+      body.appendChild(field('组名', gWrap));
+      var row = el('div', 'field-row');
+      row.appendChild(field('班费（元）', fee));
+      row.appendChild(field('上班时间', start));
+      body.appendChild(row);
+      body.appendChild(field('备注', note));
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('取消', 'btn', closeSheet));
+      actions.appendChild(btn('开始上班', 'btn primary', function () {
+        var iso = fromLocalInput(start.value);
+        if (!iso) { toast('上班时间不对'); return; }
+        state.openShift = {
+          id: uid(), groupName: gWrap.input.value.trim() || '未分组',
+          startTime: iso, baseFee: C.num(fee.value, state.settings.defaultShiftFee),
+          note: note.value.trim()
+        };
+        save(); closeSheet(); renderAll(); toast('已打卡，开工顺利');
+      }));
+      body.appendChild(actions);
+    });
+  }
+  function openClockOut() {
+    var o = state.openShift;
+    if (!o) return;
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, '下班打卡'));
+      body.appendChild(el('p', 'muted', (o.groupName || '未分组') + ' · 上班 ' + dateTimeLabel(o.startTime)));
+      var end = textInput(toLocalInput(new Date()), 'datetime-local');
+      var fee = textInput(o.baseFee, 'number');
+      var row = el('div', 'field-row');
+      row.appendChild(field('下班时间', end));
+      row.appendChild(field('班费（元）', fee));
+      body.appendChild(row);
+      var preview = el('div', 'note-box', '');
+      body.appendChild(preview);
+      var manualCheck = document.createElement('input');
+      manualCheck.type = 'checkbox';
+      var checkRow = el('label', 'check-row');
+      checkRow.appendChild(manualCheck);
+      checkRow.appendChild(el('span', null, '加班费手动填（不按规则算）'));
+      body.appendChild(checkRow);
+      var manualAmt = textInput('', 'number', '手动加班费（元）');
+      manualAmt.disabled = true;
+      body.appendChild(field('手动加班费', manualAmt));
+      var note = textInput(o.note || '', 'text', '可不填');
+      body.appendChild(field('备注', note));
+      function refresh() {
+        var iso = fromLocalInput(end.value);
+        if (!iso) { preview.textContent = '下班时间不对'; return; }
+        var h = C.durationHours(o.startTime, iso);
+        var ot = C.calcOvertime(h, C.num(fee.value), state.settings.standardHours);
+        preview.textContent = '共工作 ' + durationText(h) + '，超出 ' +
+          durationText(Math.max(0, h - state.settings.standardHours)) +
+          '，按规则加班费 ' + money(ot) + '，本班合计 ' + money(C.num(fee.value) + ot);
+        if (!manualCheck.checked) manualAmt.value = ot;
+      }
+      end.addEventListener('input', refresh);
+      fee.addEventListener('input', refresh);
+      manualCheck.addEventListener('change', function () {
+        manualAmt.disabled = !manualCheck.checked;
+        refresh();
+      });
+      refresh();
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('取消', 'btn', closeSheet));
+      actions.appendChild(btn('确认下班', 'btn accent', function () {
+        var iso = fromLocalInput(end.value);
+        if (!iso || new Date(iso) <= new Date(o.startTime)) { toast('下班时间要晚于上班时间'); return; }
+        var baseFee = C.num(fee.value, o.baseFee);
+        var otFee = manualCheck.checked
+          ? C.num(manualAmt.value)
+          : C.calcOvertime(C.durationHours(o.startTime, iso), baseFee, state.settings.standardHours);
+        state.shifts.push({
+          id: o.id || uid(), groupName: o.groupName, startTime: o.startTime, endTime: iso,
+          baseFee: baseFee, overtimeFee: C.round2(otFee), overtimeManual: manualCheck.checked,
+          note: note.value.trim(), archived: false
+        });
+        state.openShift = null;
+        save(); closeSheet(); renderAll();
+        toast('下班了，本班 ' + money(baseFee + otFee));
+      }));
+      body.appendChild(actions);
+    });
+  }
+
+  /* ---------- 记录页 ---------- */
+  var recMonth = curMonth();
+  $('recPrev').addEventListener('click', function () { recMonth = addMonth(recMonth, -1); renderRecords(); });
+  $('recNext').addEventListener('click', function () { recMonth = addMonth(recMonth, 1); renderRecords(); });
+
+  function reimbForShift(shift) {
+    var linked = state.reimbursements.filter(function (r) { return r.shiftId === shift.id; });
+    if (linked.length) return linked;
+    var d = C.dateKeyOfISO(shift.startTime);
+    return state.reimbursements.filter(function (r) {
+      return !r.shiftId && r.date === d && (r.groupName || '') === (shift.groupName || '');
+    });
+  }
+  function renderRecords() {
+    $('recMonthLabel').textContent = monthLabel(recMonth);
+    var box = $('recordsContent');
+    box.replaceChildren();
+    var list = state.shifts.filter(function (s) {
+      return !s.archived && C.monthKeyOfISO(s.startTime) === recMonth;
+    }).sort(function (a, b) { return new Date(b.startTime) - new Date(a.startTime); });
+    var addRow = el('div', 'row');
+    addRow.style.marginBottom = '14px';
+    addRow.appendChild(btn('＋ 手动补一班', 'btn primary grow', function () { openShiftForm(null); }));
+    box.appendChild(addRow);
+    if (!list.length) {
+      var empty = el('div', 'card empty-box', monthLabel(recMonth) + '还没有班次记录。');
+      box.appendChild(empty);
+      return;
+    }
+    var card = el('div', 'list-card');
+    list.forEach(function (s) {
+      var rowEl = el('div', 'list-row');
+      var top = el('div', 'row between');
+      var left = el('div', 'grow');
+      var title = el('div', 'title');
+      title.appendChild(el('span', null, dateLabel(C.dateKeyOfISO(s.startTime))));
+      title.appendChild(el('span', 'chip', s.groupName || '未分组'));
+      if (!s.endTime) title.appendChild(el('span', 'chip pending', '未下班'));
+      left.appendChild(title);
+      var dur = s.endTime ? durationText(C.durationHours(s.startTime, s.endTime)) : '—';
+      left.appendChild(el('div', 'meta',
+        timeLabel(s.startTime) + ' – ' + (s.endTime ? timeLabel(s.endTime) : '未下班') +
+        ' · ' + dur + ' · 班费 ' + money(s.baseFee) + ' · 加班费 ' + money(s.overtimeFee) +
+        (s.overtimeManual ? '（手动）' : '') + (s.note ? '\n' + s.note : '')));
+      var rs = reimbForShift(s);
+      if (rs.length) {
+        var pend = rs.filter(function (r) { return r.status === 'pending'; })
+          .reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+        var done = rs.filter(function (r) { return r.status === 'reimbursed'; })
+          .reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+        var chipRow = el('div', 'row');
+        chipRow.style.marginTop = '7px';
+        if (pend > 0) chipRow.appendChild(el('span', 'chip pending', '待报销 ' + money(pend)));
+        if (done > 0) chipRow.appendChild(el('span', 'chip done', '已报销 ' + money(done)));
+        left.appendChild(chipRow);
+      }
+      var quick = btn('＋ 记报销', 'btn ghost small-btn', function (e) {
+        e.stopPropagation();
+        openReimbForm(null, {
+          date: C.dateKeyOfISO(s.startTime), groupName: s.groupName, shiftId: s.id
+        });
+      });
+      quick.style.marginTop = '9px';
+      left.appendChild(quick);
+      top.appendChild(left);
+      var moneyBox = el('div', 'money');
+      moneyBox.appendChild(el('div', 'amt', money(C.num(s.baseFee) + C.num(s.overtimeFee))));
+      moneyBox.appendChild(el('div', 'small', '本班合计'));
+      top.appendChild(moneyBox);
+      rowEl.appendChild(top);
+      rowEl.addEventListener('click', function () { openShiftForm(s); });
+      card.appendChild(rowEl);
+    });
+    box.appendChild(card);
+    var stats = C.monthStats(state.shifts, recMonth, state.settings);
+    box.appendChild(el('p', 'small', monthLabel(recMonth) + '共 ' + stats.count +
+      ' 班，班费加加班费 ' + money(stats.baseFees + stats.overtimeFees) +
+      '，加底薪后工资 ' + money(stats.salary) + '。归档的班次不在这里显示。'));
+  }
+
+  function openShiftForm(existing) {
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, existing ? '编辑班次' : '手动补一班'));
+      var now = new Date();
+      var defStart = existing ? existing.startTime : new Date(now.getFullYear(), now.getMonth(), now.getDate(), 6, 0).toISOString();
+      var defEnd = existing && existing.endTime ? existing.endTime
+        : new Date(new Date(defStart).getTime() + state.settings.standardHours * 3600000).toISOString();
+      var gWrap = groupInput(existing ? existing.groupName : (knownGroups()[0] || ''));
+      var start = textInput(toLocalInput(defStart), 'datetime-local');
+      var end = textInput(toLocalInput(defEnd), 'datetime-local');
+      var fee = textInput(existing ? existing.baseFee : state.settings.defaultShiftFee, 'number');
+      var otFee = textInput(existing ? existing.overtimeFee : 0, 'number');
+      var manualCheck = document.createElement('input');
+      manualCheck.type = 'checkbox';
+      manualCheck.checked = !!(existing && existing.overtimeManual);
+      var note = textInput(existing ? existing.note : '', 'text', '可不填');
+      var archiveCheck = document.createElement('input');
+      archiveCheck.type = 'checkbox';
+      archiveCheck.checked = !!(existing && existing.archived);
+
+      body.appendChild(field('组名', gWrap));
+      var r1 = el('div', 'field-row');
+      r1.appendChild(field('上班时间', start));
+      r1.appendChild(field('下班时间', end));
+      body.appendChild(r1);
+      var r2 = el('div', 'field-row');
+      r2.appendChild(field('班费（元）', fee));
+      r2.appendChild(field('加班费（元）', otFee));
+      body.appendChild(r2);
+      var checkRow = el('label', 'check-row');
+      checkRow.appendChild(manualCheck);
+      checkRow.appendChild(el('span', null, '加班费是手动定的（改时间也不自动重算）'));
+      body.appendChild(checkRow);
+      var preview = el('div', 'note-box', '');
+      body.appendChild(preview);
+      body.appendChild(field('备注', note));
+      if (existing) {
+        var archRow = el('label', 'check-row');
+        archRow.appendChild(archiveCheck);
+        archRow.appendChild(el('span', null, '归档（不计入记录、统计和工资）'));
+        body.appendChild(archRow);
+      }
+      function ruleOT() {
+        var a = fromLocalInput(start.value), b = fromLocalInput(end.value);
+        if (!a || !b) return 0;
+        return C.calcOvertime(C.durationHours(a, b), C.num(fee.value), state.settings.standardHours);
+      }
+      function refresh(autoFill) {
+        var a = fromLocalInput(start.value), b = fromLocalInput(end.value);
+        if (!a || !b || new Date(b) <= new Date(a)) {
+          preview.textContent = '下班时间要晚于上班时间';
+          return;
+        }
+        var h = C.durationHours(a, b);
+        if (autoFill && !manualCheck.checked) otFee.value = ruleOT();
+        preview.textContent = '共工作 ' + durationText(h) + '，按规则加班费 ' + money(ruleOT()) +
+          (manualCheck.checked ? '（当前用手动金额 ' + money(C.num(otFee.value)) + '）' : '');
+      }
+      [start, end, fee].forEach(function (i) {
+        i.addEventListener('input', function () { refresh(true); });
+      });
+      otFee.addEventListener('input', function () {
+        manualCheck.checked = true;
+        refresh(false);
+      });
+      manualCheck.addEventListener('change', function () { refresh(true); });
+      refresh(false);
+
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('按规则重算', 'btn', function () {
+        manualCheck.checked = false;
+        otFee.value = ruleOT();
+        refresh(false);
+        toast('已按规则重算');
+      }));
+      actions.appendChild(btn('保存', 'btn primary', function () {
+        var a = fromLocalInput(start.value), b = fromLocalInput(end.value);
+        if (!a || !b || new Date(b) <= new Date(a)) { toast('下班时间要晚于上班时间'); return; }
+        var data = {
+          groupName: gWrap.input.value.trim() || '未分组',
+          startTime: a, endTime: b,
+          baseFee: C.num(fee.value, state.settings.defaultShiftFee),
+          overtimeFee: C.round2(C.num(otFee.value)),
+          overtimeManual: manualCheck.checked,
+          note: note.value.trim(),
+          archived: existing ? archiveCheck.checked : false
+        };
+        if (existing) Object.assign(existing, data);
+        else state.shifts.push(Object.assign({ id: uid() }, data));
+        save(); closeSheet(); renderAll(); toast('已保存');
+      }));
+      body.appendChild(actions);
+      if (existing) {
+        var actions2 = el('div', 'sheet-actions');
+        actions2.appendChild(btn('＋ 记一笔报销', 'btn', function () {
+          openReimbForm(null, {
+            date: C.dateKeyOfISO(existing.startTime),
+            groupName: existing.groupName, shiftId: existing.id
+          });
+        }));
+        actions2.appendChild(btn('删除这班', 'btn danger', function () {
+          confirmSheet('删除这班？', '这条班次记录会被删掉，关联的报销保留但解除关联。', '确认删除', true, function () {
+            state.shifts = state.shifts.filter(function (s) { return s.id !== existing.id; });
+            state.reimbursements.forEach(function (r) { if (r.shiftId === existing.id) r.shiftId = null; });
+            save(); renderAll(); toast('已删除');
+          });
+        }));
+        body.appendChild(actions2);
+      }
+    });
+  }
+
+  /* ---------- 报销页 ---------- */
+  var reimbMonthMode = 'month';
+  var reimbStatusMode = 'all';
+  function segWire(id, setter) {
+    $(id).querySelectorAll('button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        $(id).querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+        b.classList.add('on');
+        setter(b.getAttribute('data-v'));
+        renderReimb();
+      });
+    });
+  }
+  segWire('reimbMonthSeg', function (v) { reimbMonthMode = v; });
+  segWire('reimbStatusSeg', function (v) { reimbStatusMode = v; });
+  $('reimbAddBtn').addEventListener('click', function () { openReimbForm(null, {}); });
+  $('mergeBtn').addEventListener('click', mergePending);
+
+  function renderReimb() {
+    var sumBox = $('reimbSummary');
+    sumBox.replaceChildren();
+    var pending = pendingReimb();
+    var pTotal = pending.reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+    var done = state.reimbursements.filter(function (r) { return r.status === 'reimbursed'; });
+    var dTotal = done.reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+    var card = el('div', 'card');
+    var grid = el('div', 'grid2');
+    var s1 = el('div', 'stat');
+    var v1 = el('div', 'v', money(pTotal));
+    v1.style.color = 'var(--accent)';
+    s1.appendChild(v1);
+    s1.appendChild(el('div', 'k', '待报销 · ' + pending.length + ' 笔（全部月份）'));
+    var s2 = el('div', 'stat');
+    s2.appendChild(el('div', 'v', money(dTotal)));
+    s2.appendChild(el('div', 'k', '已报销 · ' + done.length + ' 笔（全部月份）'));
+    grid.appendChild(s1); grid.appendChild(s2);
+    card.appendChild(grid);
+    sumBox.appendChild(card);
+
+    var box = $('reimbContent');
+    box.replaceChildren();
+    var list = state.reimbursements.filter(function (r) {
+      if (reimbMonthMode === 'month' && String(r.date).slice(0, 7) !== curMonth()) return false;
+      if (reimbStatusMode !== 'all' && r.status !== reimbStatusMode) return false;
+      return true;
+    }).sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+    if (!list.length) {
+      box.appendChild(el('div', 'card empty-box',
+        '这里还没有报销记录。\n拉器材车、打车、吃饭垫了钱，点上面「手动添加」或「截图识别添加」。'));
+      return;
+    }
+    var groups = {}, order = [];
+    list.forEach(function (r) {
+      var g = r.groupName || '未分组';
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push(r);
+    });
+    order.sort(function (a, b) {
+      var pa = groups[a].filter(function (r) { return r.status === 'pending'; })
+        .reduce(function (x, r) { return x + C.num(r.amount); }, 0);
+      var pb = groups[b].filter(function (r) { return r.status === 'pending'; })
+        .reduce(function (x, r) { return x + C.num(r.amount); }, 0);
+      return pb - pa;
+    });
+    order.forEach(function (g) {
+      var items = groups[g];
+      var pendItems = items.filter(function (r) { return r.status === 'pending'; });
+      var pendTotal = pendItems.reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+      var head = el('div', 'group-head');
+      head.appendChild(el('span', 'gname', g));
+      head.appendChild(el('span', 'gsub', pendItems.length
+        ? '待报销小计 ' + money(pendTotal) + '（' + pendItems.length + ' 笔）'
+        : '已全部报完'));
+      box.appendChild(head);
+      var card2 = el('div', 'list-card');
+      items.forEach(function (r) {
+        var rowEl = el('div', 'list-row');
+        var top = el('div', 'row between');
+        var left = el('div', 'grow');
+        var title = el('div', 'title');
+        title.appendChild(el('span', null, C.CATEGORY_LABELS[r.category] || '其他'));
+        title.appendChild(el('span', 'chip ' + (r.status === 'pending' ? 'pending' : 'done'),
+          r.status === 'pending' ? '待报销' : '已报销'));
+        left.appendChild(title);
+        left.appendChild(el('div', 'meta', dateLabel(r.date) + (r.note ? ' · ' + r.note : '')));
+        var toggle = btn(r.status === 'pending' ? '标为已报销' : '改回待报销',
+          'btn ghost small-btn', function (e) {
+            e.stopPropagation();
+            r.status = r.status === 'pending' ? 'reimbursed' : 'pending';
+            save(); renderAll();
+            toast(r.status === 'reimbursed' ? '已标为已报销' : '已改回待报销');
+          });
+        toggle.style.marginTop = '9px';
+        left.appendChild(toggle);
+        top.appendChild(left);
+        var moneyBox = el('div', 'money');
+        moneyBox.appendChild(el('div', 'amt', money(r.amount)));
+        top.appendChild(moneyBox);
+        rowEl.appendChild(top);
+        rowEl.addEventListener('click', function () { openReimbForm(r, {}); });
+        card2.appendChild(rowEl);
+      });
+      box.appendChild(card2);
+    });
+  }
+
+  function openReimbForm(existing, preset) {
+    preset = preset || {};
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, existing ? '编辑报销' : '添加报销'));
+      var date = textInput(existing ? existing.date : (preset.date || todayKey()), 'date');
+      var gWrap = groupInput(existing ? existing.groupName : (preset.groupName || knownGroups()[0] || ''));
+      var cat = categorySelect(existing ? existing.category : (preset.category || 'truck'));
+      var amount = textInput(existing ? existing.amount : '', 'number', '垫了多少钱');
+      var note = textInput(existing ? existing.note : (preset.note || ''), 'text', '可不填');
+      var statusSeg = el('div', 'seg');
+      var statusVal = existing ? existing.status : 'pending';
+      [['pending', '待报销'], ['reimbursed', '已报销']].forEach(function (pair) {
+        var b = btn(pair[1], statusVal === pair[0] ? 'on' : '', function () {
+          statusVal = pair[0];
+          statusSeg.querySelectorAll('button').forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+        });
+        statusSeg.appendChild(b);
+      });
+      var r1 = el('div', 'field-row');
+      r1.appendChild(field('日期', date));
+      r1.appendChild(field('类别', cat));
+      body.appendChild(r1);
+      body.appendChild(field('组名', gWrap));
+      body.appendChild(field('金额（元）', amount));
+      body.appendChild(field('备注', note));
+      body.appendChild(field('状态', statusSeg));
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('取消', 'btn', closeSheet));
+      actions.appendChild(btn('保存', 'btn primary', function () {
+        var amt = C.num(amount.value);
+        if (!date.value) { toast('选一下日期'); return; }
+        if (!(amt > 0)) { toast('金额要大于 0'); return; }
+        var data = {
+          date: date.value,
+          groupName: gWrap.input.value.trim() || '未分组',
+          category: cat.value, amount: C.round2(amt),
+          note: note.value.trim(), status: statusVal
+        };
+        if (existing) Object.assign(existing, data);
+        else state.reimbursements.push(Object.assign(
+          { id: uid(), shiftId: preset.shiftId || null }, data));
+        save(); closeSheet(); renderAll(); toast('已保存');
+      }));
+      body.appendChild(actions);
+      if (existing) {
+        var actions2 = el('div', 'sheet-actions');
+        actions2.appendChild(btn('删除这笔', 'btn danger', function () {
+          confirmSheet('删除这笔报销？', money(existing.amount) + ' · ' +
+            (C.CATEGORY_LABELS[existing.category] || '') + '，删了找不回来。', '确认删除', true, function () {
+            state.reimbursements = state.reimbursements.filter(function (r) { return r.id !== existing.id; });
+            save(); renderAll(); toast('已删除');
+          });
+        }));
+        body.appendChild(actions2);
+      }
+    });
+  }
+
+  function mergePending() {
+    var pending = pendingReimb();
+    var merged = C.mergeItems(pending);
+    var willMerge = merged.filter(function (m) { return m.mergedCount > 1; });
+    if (!willMerge.length) {
+      toast('没有可合并的：需要同日期、同组、同类别的待报销至少 2 笔');
+      return;
+    }
+    var desc = willMerge.map(function (m) {
+      return dateLabel(m.date) + ' ' + (m.groupName || '未分组') + ' ' +
+        (C.CATEGORY_LABELS[m.category] || '') + '：' + m.mergedCount + ' 笔合成 ' + money(m.amount);
+    }).join('\n');
+    confirmSheet('合并待报销？', desc + '\n合并后备注里会写清每笔金额。', '确认合并', false, function () {
+      var keepIds = {};
+      merged.forEach(function (m) { if (m.id) keepIds[m.id] = m; });
+      state.reimbursements = state.reimbursements.filter(function (r) {
+        return r.status !== 'pending' || keepIds[r.id];
+      }).map(function (r) {
+        var m = keepIds[r.id];
+        if (m && m.mergedCount > 1) {
+          return Object.assign({}, r, {
+            amount: m.amount, note: m.note, shiftId: m.shiftId || r.shiftId || null
+          });
+        }
+        return r;
+      });
+      save(); renderAll(); toast('合并完成');
+    });
+  }
+
+  /* ---------- 截图 OCR ---------- */
+  var TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+  var tesseractPromise = null;
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tesseractPromise) return tesseractPromise;
+    tesseractPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = TESSERACT_CDN;
+      s.onload = function () {
+        if (window.Tesseract) resolve(window.Tesseract);
+        else reject(new Error('识别库加载失败'));
+      };
+      s.onerror = function () {
+        tesseractPromise = null;
+        reject(new Error('识别库下载失败，请检查网络后重试'));
+      };
+      document.head.appendChild(s);
+    });
+    return tesseractPromise;
+  }
+  $('ocrBtn').addEventListener('click', function () { $('ocrInput').click(); });
+  $('ocrInput').addEventListener('change', function (e) {
+    var files = Array.prototype.slice.call(e.target.files || []);
+    e.target.value = '';
+    if (!files.length) return;
+    if (files.length > 20) {
+      toast('一次最多选 20 张，已取前 20 张');
+      files = files.slice(0, 20);
+    }
+    runOCR(files);
+  });
+
+  function autoGroupForDate(dateStr, category) {
+    var sameDay = state.shifts.filter(function (s) {
+      return !s.archived && C.dateKeyOfISO(s.startTime) === dateStr;
+    });
+    if (!sameDay.length) return { groupName: knownGroups()[0] || '未分组', shiftId: null };
+    if (sameDay.length === 1) return { groupName: sameDay[0].groupName || '未分组', shiftId: sameDay[0].id };
+    // 同日多班：优先选已有同类待报销的组，其次第一班
+    var preferred = sameDay.filter(function (s) {
+      return state.reimbursements.some(function (r) {
+        return r.status === 'pending' && r.date === dateStr &&
+          r.category === category && r.groupName === s.groupName;
+      });
+    })[0];
+    var pick = preferred || sameDay[0];
+    return { groupName: pick.groupName || '未分组', shiftId: pick.id };
+  }
+
+  function runOCR(files) {
+    var progressText, progressBar;
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, '正在识别截图'));
+      body.appendChild(el('p', 'muted', '截图只在这台手机上识别，不会上传。首次使用要先下载识别库，可能要等一会儿。'));
+      progressText = el('p', 'muted', '准备中…');
+      progressText.style.marginTop = '12px';
+      body.appendChild(progressText);
+      var wrap = el('div', 'progress-wrap');
+      progressBar = el('div', 'progress-bar');
+      wrap.appendChild(progressBar);
+      body.appendChild(wrap);
+    });
+
+    var drafts = [];
+    loadTesseract().then(function (Tesseract) {
+      return Tesseract.createWorker('chi_sim+eng');
+    }).then(function (worker) {
+      var chain = Promise.resolve();
+      files.forEach(function (file, idx) {
+        chain = chain.then(function () {
+          progressText.textContent = '第 ' + (idx + 1) + ' / 共 ' + files.length + ' 张识别中…';
+          progressBar.style.width = Math.round(idx / files.length * 100) + '%';
+          return worker.recognize(file).then(function (res) {
+            var text = (res && res.data && res.data.text) || '';
+            var parsed = C.parseOCRText(text, new Date());
+            var auto = autoGroupForDate(parsed.date, parsed.category);
+            drafts.push({
+              date: parsed.date, groupName: auto.groupName, shiftId: auto.shiftId,
+              category: parsed.category,
+              amount: parsed.amount != null ? parsed.amount : '',
+              note: parsed.note || '',
+              status: 'pending', warnings: [],
+              ocrFailed: parsed.amount == null
+            });
+            if (parsed.amount == null) {
+              drafts[drafts.length - 1].warnings.push('没识别出金额，请手动填');
+            }
+            if (!parsed.dateFound) {
+              drafts[drafts.length - 1].warnings.push('没识别出日期，已填今天，请核对');
+            }
+          }).catch(function () {
+            drafts.push(manualDraft(file));
+          });
+        });
+      });
+      return chain.then(function () {
+        progressBar.style.width = '100%';
+        return worker.terminate().catch(function () {});
+      });
+    }).catch(function (err) {
+      // 识别库都加载不了：全部转手动填写，不丢图
+      drafts = files.map(manualDraft);
+      toast(err && err.message ? err.message : '识别失败，请手动填写');
+    }).then(function () {
+      // 重复提醒：与已有记录同日期同金额，或本批内重复
+      drafts.forEach(function (d, i) {
+        if (!(C.num(d.amount) > 0)) return;
+        var dupExisting = state.reimbursements.some(function (r) {
+          return r.date === d.date && Math.abs(C.num(r.amount) - C.num(d.amount)) < 0.005;
+        });
+        if (dupExisting) d.warnings.push('提醒：已有同日期同金额的报销记录，可能重复');
+        var dupBatch = drafts.some(function (o, j) {
+          return j !== i && o.date === d.date && C.num(o.amount) > 0 &&
+            Math.abs(C.num(o.amount) - C.num(d.amount)) < 0.005;
+        });
+        if (dupBatch) d.warnings.push('提醒：本批截图里有同日期同金额，可能重复选了同一张');
+      });
+      var merged = C.mergeItems(drafts.filter(function (d) { return C.num(d.amount) > 0; }))
+        .concat(drafts.filter(function (d) { return !(C.num(d.amount) > 0); }));
+      openOCRConfirm(merged);
+    });
+
+    function manualDraft(file) {
+      var auto = autoGroupForDate(todayKey(), 'other');
+      return {
+        date: todayKey(), groupName: auto.groupName, shiftId: auto.shiftId,
+        category: 'other', amount: '', note: '', status: 'pending',
+        warnings: ['这张没识别成功（' + (file.name || '截图') + '），请手动填写'],
+        ocrFailed: true
+      };
+    }
+  }
+
+  function openOCRConfirm(drafts) {
+    openSheet(function (body) {
+      body.appendChild(el('h2', null, '核对识别结果'));
+      body.appendChild(el('p', 'muted',
+        '同日期、同组、同类别的已自动合并成一笔，备注里写了明细。金额、日期、组名都能改，不对的删掉，确认没问题再保存。截图没有上传，只在手机上识别。'));
+      var listBox = el('div');
+      listBox.style.marginTop = '14px';
+      body.appendChild(listBox);
+      var rows = [];
+      function addRow(d) {
+        var rowEl = el('div', 'ocr-row');
+        var date = textInput(d.date || todayKey(), 'date');
+        var cat = categorySelect(d.category || 'other');
+        var r1 = el('div', 'field-row');
+        r1.appendChild(field('日期', date));
+        r1.appendChild(field('类别', cat));
+        rowEl.appendChild(r1);
+        var gWrap = groupInput(d.groupName || '');
+        rowEl.appendChild(field('组名', gWrap));
+        var amount = textInput(d.amount === '' ? '' : d.amount, 'number', '金额（元）');
+        rowEl.appendChild(field('金额（元）', amount));
+        var note = textInput(d.note || '', 'text', '备注');
+        rowEl.appendChild(field('备注', note));
+        (d.warnings || []).forEach(function (w) {
+          rowEl.appendChild(el('p', 'warn-line', w));
+        });
+        if (d.mergedCount > 1) {
+          rowEl.appendChild(el('p', 'small', '已合并 ' + d.mergedCount + ' 笔'));
+        }
+        var del = btn('删掉这笔', 'btn danger small-btn', function () {
+          rowEl.remove();
+          rows = rows.filter(function (r) { return r.rowEl !== rowEl; });
+        });
+        rowEl.appendChild(del);
+        listBox.appendChild(rowEl);
+        rows.push({ rowEl: rowEl, date: date, cat: cat, group: gWrap.input, amount: amount, note: note, shiftId: d.shiftId || null });
+      }
+      drafts.forEach(addRow);
+      if (!drafts.length) {
+        listBox.appendChild(el('div', 'empty-box', '没有识别到内容，可以手动加一笔。'));
+      }
+      var actions = el('div', 'sheet-actions');
+      actions.appendChild(btn('＋ 手动加一笔', 'btn', function () {
+        addRow({ date: todayKey(), groupName: knownGroups()[0] || '', category: 'other', amount: '', note: '', warnings: [] });
+      }));
+      actions.appendChild(btn('取消', 'btn', closeSheet));
+      actions.appendChild(btn('全部保存', 'btn accent', function () {
+        var toSave = [];
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i];
+          var amt = C.num(r.amount.value);
+          if (!r.date.value) { toast('有一笔没选日期'); return; }
+          if (!(amt > 0)) { toast('有一笔金额没填或不对，请填好或删掉'); return; }
+          toSave.push({
+            id: uid(), date: r.date.value,
+            groupName: r.group.value.trim() || '未分组',
+            category: r.cat.value, amount: C.round2(amt),
+            note: r.note.value.trim(), status: 'pending', shiftId: r.shiftId
+          });
+        }
+        if (!toSave.length) { toast('没有要保存的'); return; }
+        state.reimbursements = state.reimbursements.concat(toSave);
+        save(); closeSheet(); showPage('reimb');
+        toast('已保存 ' + toSave.length + ' 笔待报销');
+      }));
+      body.appendChild(actions);
+    });
+  }
+
+  /* ---------- 统计页 ---------- */
+  var statMonth = curMonth();
+  $('statPrev').addEventListener('click', function () { statMonth = addMonth(statMonth, -1); renderStats(); });
+  $('statNext').addEventListener('click', function () { statMonth = addMonth(statMonth, 1); renderStats(); });
+
+  function kvRow(k, v) {
+    var row = el('div', 'kv');
+    row.appendChild(el('span', 'k', k));
+    row.appendChild(el('span', 'v', v));
+    return row;
+  }
+  function renderStats() {
+    $('statMonthLabel').textContent = monthLabel(statMonth);
+    var box = $('statsContent');
+    box.replaceChildren();
+    var s = C.monthStats(state.shifts, statMonth, state.settings);
+
+    var card = el('div', 'card');
+    card.appendChild(el('p', 'muted', monthLabel(statMonth) + '工资（底薪+班费+加班费）'));
+    card.appendChild(el('div', 'big-amount', money(s.salary)));
+    card.appendChild(kvRow('总班次', s.count + ' 班'));
+    card.appendChild(kvRow('总工时', durationText(s.totalHours)));
+    card.appendChild(kvRow('加班时长', durationText(s.overtimeHours) + '（' + s.overtimeCount + ' 班有加班）'));
+    card.appendChild(kvRow('底薪', money(s.baseSalary)));
+    card.appendChild(kvRow('班费合计', money(s.baseFees)));
+    card.appendChild(kvRow('加班费合计', money(s.overtimeFees)));
+    card.appendChild(kvRow('平均每班（班费+加班费）', money(s.avgPerShift)));
+    box.appendChild(card);
+
+    // 报销汇总：只在本页显示，不进统计图片
+    var monthReimb = state.reimbursements.filter(function (r) {
+      return String(r.date).slice(0, 7) === statMonth;
+    });
+    var rCard = el('div', 'card');
+    rCard.appendChild(el('h2', null, '本月垫付报销（仅本页显示）'));
+    var total = monthReimb.reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+    var pend = monthReimb.filter(function (r) { return r.status === 'pending'; });
+    var done = monthReimb.filter(function (r) { return r.status === 'reimbursed'; });
+    rCard.appendChild(kvRow('本月垫付合计', money(total) + '（' + monthReimb.length + ' 笔）'));
+    rCard.appendChild(kvRow('待报销', money(pend.reduce(function (a, r) { return a + C.num(r.amount); }, 0)) + '（' + pend.length + ' 笔）'));
+    rCard.appendChild(kvRow('已报销', money(done.reduce(function (a, r) { return a + C.num(r.amount); }, 0)) + '（' + done.length + ' 笔）'));
+    if (monthReimb.length) {
+      rCard.appendChild(el('h3', null, '按组'));
+      rCard.lastChild.style.marginTop = '14px';
+      var byGroup = {};
+      monthReimb.forEach(function (r) {
+        var g = r.groupName || '未分组';
+        byGroup[g] = byGroup[g] || { total: 0, pending: 0 };
+        byGroup[g].total += C.num(r.amount);
+        if (r.status === 'pending') byGroup[g].pending += C.num(r.amount);
+      });
+      Object.keys(byGroup).sort().forEach(function (g) {
+        rCard.appendChild(kvRow(g, '垫付 ' + money(byGroup[g].total) + ' · 待报 ' + money(byGroup[g].pending)));
+      });
+      rCard.appendChild(el('h3', null, '按类别'));
+      rCard.lastChild.style.marginTop = '14px';
+      Object.keys(C.CATEGORY_LABELS).forEach(function (cat) {
+        var items = monthReimb.filter(function (r) { return r.category === cat; });
+        if (!items.length) return;
+        var p = items.filter(function (r) { return r.status === 'pending'; })
+          .reduce(function (a, r) { return a + C.num(r.amount); }, 0);
+        rCard.appendChild(kvRow(C.CATEGORY_LABELS[cat],
+          '垫付 ' + money(items.reduce(function (a, r) { return a + C.num(r.amount); }, 0)) +
+          ' · 待报 ' + money(p)));
+      });
+    } else {
+      rCard.appendChild(el('p', 'muted', '本月没有垫付记录。'));
+    }
+    box.appendChild(rCard);
+  }
+
+  $('statsImgBtn').addEventListener('click', function () {
+    var s = C.monthStats(state.shifts, statMonth, state.settings);
+    var canvas = $('statsCanvas');
+    var W = 1080, H = 1400;
+    canvas.width = W; canvas.height = H;
+    var ctx = canvas.getContext('2d');
+    // 奶油底 + 炭黑字（图片固定浅色，方便发给别人看）
+    ctx.fillStyle = '#f7f3ec';
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fffdf8';
+    roundRect(ctx, 56, 56, W - 112, H - 112, 44);
+    ctx.fill();
+    ctx.strokeStyle = '#e6dbc8'; ctx.lineWidth = 2;
+    roundRect(ctx, 56, 56, W - 112, H - 112, 44);
+    ctx.stroke();
+    ctx.fillStyle = '#2b2721';
+    ctx.font = '700 58px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText(monthLabel(statMonth) + '工时统计', 110, 180);
+    ctx.fillStyle = '#8a7f6f';
+    ctx.font = '400 34px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('一班 ' + state.settings.standardHours + ' 小时 · 从装车开始算', 110, 238);
+    ctx.fillStyle = '#c96f4a';
+    ctx.font = '800 104px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText(money(s.salary), 110, 380);
+    ctx.fillStyle = '#8a7f6f';
+    ctx.font = '400 34px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('本月工资（底薪+班费+加班费）', 110, 436);
+    var rows = [
+      ['总班次', s.count + ' 班'],
+      ['总工时', durationText(s.totalHours)],
+      ['加班时长', durationText(s.overtimeHours)],
+      ['有加班的班次', s.overtimeCount + ' 班'],
+      ['底薪', money(s.baseSalary)],
+      ['班费合计', money(s.baseFees)],
+      ['加班费合计', money(s.overtimeFees)],
+      ['平均每班', money(s.avgPerShift)]
+    ];
+    var y = 540;
+    rows.forEach(function (pair) {
+      ctx.strokeStyle = '#e6dbc8'; ctx.lineWidth = 2;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath(); ctx.moveTo(110, y - 52); ctx.lineTo(W - 110, y - 52); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#8a7f6f';
+      ctx.font = '400 38px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillText(pair[0], 110, y);
+      ctx.fillStyle = '#2b2721';
+      ctx.font = '700 42px -apple-system, "PingFang SC", sans-serif';
+      var w = ctx.measureText(pair[1]).width;
+      ctx.fillText(pair[1], W - 110 - w, y);
+      y += 92;
+    });
+    ctx.fillStyle = '#8a7f6f';
+    ctx.font = '400 30px -apple-system, "PingFang SC", sans-serif';
+    ctx.fillText('工时打卡 · ' + todayKey(), 110, H - 110);
+
+    canvas.toBlob(function (blob) {
+      if (!blob) { toast('图片生成失败'); return; }
+      var fileName = '工时统计-' + statMonth + '.png';
+      var file = null;
+      try { file = new File([blob], fileName, { type: 'image/png' }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: monthLabel(statMonth) + '工时统计' })
+          .catch(function () { downloadBlob(blob, fileName); });
+      } else {
+        downloadBlob(blob, fileName);
+        toast('统计图片已生成');
+      }
+    }, 'image/png');
+  });
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function downloadBlob(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  /* ---------- 设置页 ---------- */
+  function settingsGroup(title) {
+    var g = el('div', 'settings-group');
+    g.appendChild(el('p', 'gtitle', title));
+    var list = el('div', 'settings-list');
+    g.appendChild(list);
+    g.list = list;
+    return g;
+  }
+  function setRow(label, desc, control, wide) {
+    var row = el('div', 'set-row');
+    var left = el('div', 'grow');
+    left.appendChild(el('div', 'lab', label));
+    if (desc) left.appendChild(el('div', 'desc', desc));
+    row.appendChild(left);
+    if (control) {
+      var ctl = el('div', 'ctl' + (wide ? ' wide' : ''));
+      ctl.appendChild(control);
+      row.appendChild(ctl);
+    }
+    return row;
+  }
+  function renderSettings() {
+    var box = $('settingsContent');
+    box.replaceChildren();
+    var st = state.settings;
+
+    var g1 = settingsGroup('薪资与工时');
+    var baseSalary = textInput(st.baseSalary, 'number');
+    baseSalary.addEventListener('change', function () {
+      st.baseSalary = C.num(baseSalary.value, 1000); save(); toast('底薪已保存');
+    });
+    g1.list.appendChild(setRow('每月底薪（元）', '计入本月工资', baseSalary));
+    var defFee = textInput(st.defaultShiftFee, 'number');
+    defFee.addEventListener('change', function () {
+      st.defaultShiftFee = C.num(defFee.value, 450); save(); toast('默认班费已保存');
+    });
+    g1.list.appendChild(setRow('默认班费（元/班）', '打卡时自动填，可改', defFee));
+    var stdHours = textInput(st.standardHours, 'number');
+    stdHours.addEventListener('change', function () {
+      st.standardHours = C.num(stdHours.value, 16) || 16; save(); toast('标准工时已保存');
+    });
+    g1.list.appendChild(setRow('标准工时（小时/班）', '超出部分算加班', stdHours));
+    box.appendChild(g1);
+
+    var g2 = settingsGroup('界面');
+    var modeSeg = el('div', 'seg');
+    [['auto', '自动'], ['light', '浅色'], ['dark', '深色']].forEach(function (pair) {
+      var b = btn(pair[1], st.themeMode === pair[0] ? 'on' : '', function () {
+        st.themeMode = pair[0];
+        st.manualTheme = null; st.manualUntil = null;
+        save(); applyTheme(); renderSettings();
+      });
+      modeSeg.appendChild(b);
+    });
+    var now = new Date();
+    var seasonText = C.seasonOf(now) === 'winter' ? '冬令（10月–3月）' : '夏令（4月–9月）';
+    var modeText = st.manualTheme && st.manualUntil && now < new Date(st.manualUntil)
+      ? '手动' + (st.manualTheme === 'dark' ? '深色' : '浅色') + '，到 ' +
+        timeLabel(st.manualUntil) + ' 恢复自动'
+      : (st.themeMode === 'auto'
+          ? '自动 · 当前' + (C.effectiveTheme(st, now) === 'dark' ? '深色' : '浅色')
+          : '固定' + (st.themeMode === 'dark' ? '深色' : '浅色'));
+    g2.list.appendChild(setRow('主题模式', '当前季节：' + seasonText + '；' + modeText, modeSeg, true));
+    [['winterLight', '冬令浅色开始', '10月–3月'],
+     ['winterDark', '冬令深色开始', '10月–3月'],
+     ['summerLight', '夏令浅色开始', '4月–9月'],
+     ['summerDark', '夏令深色开始', '4月–9月']].forEach(function (spec) {
+      var input = textInput(st.themeTimes[spec[0]], 'time');
+      input.addEventListener('change', function () {
+        if (/^\d{2}:\d{2}$/.test(input.value)) {
+          st.themeTimes[spec[0]] = input.value;
+          save(); applyTheme(); toast('切换时间已保存');
+        }
+      });
+      g2.list.appendChild(setRow(spec[1], spec[2] + '，到点自动切换', input));
+    });
+    box.appendChild(g2);
+
+    var g3 = settingsGroup('数据');
+    g3.list.appendChild(setRow('导出备份', '下载 JSON 文件，含班次、报销和设置',
+      btn('导出', 'btn small-btn', exportJSON)));
+    g3.list.appendChild(setRow('导入备份', '支持本应用导出和旧版 WorkBuddy 格式，导入前会确认',
+      btn('导入', 'btn small-btn', function () { $('importInput').click(); })));
+    var archived = state.shifts.filter(function (s) { return s.archived; })
+      .sort(function (a, b) { return new Date(b.startTime) - new Date(a.startTime); });
+    g3.list.appendChild(setRow('已归档班次', archived.length
+      ? '共 ' + archived.length + ' 班，不计入工资，可恢复'
+      : '没有归档的班次', null));
+    archived.forEach(function (s) {
+      g3.list.appendChild(setRow(
+        dateLabel(C.dateKeyOfISO(s.startTime)) + ' ' + (s.groupName || '未分组'),
+        money(C.num(s.baseFee) + C.num(s.overtimeFee)) + (s.note ? ' · ' + s.note : ''),
+        btn('恢复', 'btn small-btn', function () {
+          s.archived = false; save(); renderAll(); toast('已恢复');
+        })));
+    });
+    box.appendChild(g3);
+
+    var g4 = settingsGroup('帮助');
+    var helpList = g4.list;
+    var otRow = el('div', 'set-row');
+    var otBox = el('div', 'grow');
+    otBox.appendChild(el('div', 'lab', '加班费规则'));
+    otBox.appendChild(el('div', 'desc',
+      '一班 ' + st.standardHours + ' 小时（从装车算起）。超出 1 小时内不算；超 1 小时 100 元；' +
+      '超 1.5 小时 200 元；超 2 小时半班；超 4 小时一班；超 6 小时一班半；超 8 小时两班。' +
+      '正好卡在 1 / 1.5 / 2 / 4 / 6 / 8 小时，按低一档算。手动填的加班费不会被自动改掉，' +
+      '编辑班次时点「按规则重算」才会重算。'));
+    otRow.appendChild(otBox);
+    helpList.appendChild(otRow);
+    var installRow = el('div', 'set-row');
+    var installBox = el('div', 'grow');
+    installBox.appendChild(el('div', 'lab', '装到 iPhone 主屏幕'));
+    installBox.appendChild(el('div', 'desc',
+      '用 Safari 打开本页面 → 点底部「分享」按钮 → 「添加到主屏幕」→「添加」。' +
+      '之后从主屏幕图标打开就是全屏应用。数据保存在手机浏览器里，换手机或清浏览器数据前记得先导出备份。'));
+    installRow.appendChild(installBox);
+    helpList.appendChild(installRow);
+    var ocrRow = el('div', 'set-row');
+    var ocrBox = el('div', 'grow');
+    ocrBox.appendChild(el('div', 'lab', '截图识别说明'));
+    ocrBox.appendChild(el('div', 'desc',
+      '报销页点「截图识别添加」可一次选多张（最多 20 张）货拉拉、滴滴、外卖等付款截图，' +
+      '金额、日期、类别自动识别，同日同组同类的自动合并。截图只在手机上识别，不上传。' +
+      '首次使用需要联网下载识别库，之后可离线用。识别结果保存前都能改。'));
+    ocrRow.appendChild(ocrBox);
+    helpList.appendChild(ocrRow);
+    box.appendChild(g4);
+  }
+
+  function exportJSON() {
+    var data = C.exportData(state);
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, '工时打卡备份-' + todayKey() + '.json');
+    toast('备份已导出');
+  }
+  $('importInput').addEventListener('change', function (e) {
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    file.text().then(function (text) {
+      var parsed;
+      try {
+        parsed = C.parseImport(JSON.parse(text));
+      } catch (err) {
+        toast('导入失败：' + (err && err.message ? err.message : '文件读不懂'));
+        return;
+      }
+      var reimbText = parsed.reimbursements
+        ? '报销 ' + parsed.reimbursements.length + ' 笔会一并替换'
+        : '文件里没有报销数据，现有报销记录保留';
+      confirmSheet('确认导入？',
+        (parsed.format === 'old' ? '识别为旧版 WorkBuddy 格式。' : '识别为本应用备份格式。') +
+        '将导入班次 ' + parsed.shifts.length + ' 条和设置，替换现在的数据；' + reimbText +
+        '。正在上班的打卡会被清掉。建议先导出一份当前备份再导入。',
+        '确认导入', true, function () {
+          state.settings = parsed.settings;
+          state.shifts = parsed.shifts;
+          state.openShift = null;
+          if (parsed.reimbursements) {
+            state.reimbursements = parsed.reimbursements;
+          } else {
+            var ids = {};
+            state.shifts.forEach(function (s) { ids[s.id] = 1; });
+            state.reimbursements.forEach(function (r) {
+              if (r.shiftId && !ids[r.shiftId]) r.shiftId = null;
+            });
+          }
+          save(); applyTheme(); renderAll();
+          toast('导入完成：' + parsed.shifts.length + ' 条班次');
+        });
+    }).catch(function () { toast('文件读取失败'); });
+  });
+
+  /* ---------- 启动 ---------- */
+  applyTheme();
+  renderAll();
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+</body>
+</html>

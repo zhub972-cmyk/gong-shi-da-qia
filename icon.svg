@@ -1,8 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#f7f3ec"/>
-  <rect x="56" y="56" width="400" height="400" rx="88" fill="#33302a"/>
-  <circle cx="256" cy="256" r="138" fill="none" stroke="#f7f3ec" stroke-width="26"/>
-  <path d="M256 172v84l62 40" fill="none" stroke="#c96f4a" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="256" cy="256" r="17" fill="#f7f3ec"/>
-  <path d="M256 140v22M256 350v22M140 256h22M350 256h22" stroke="#f7f3ec" stroke-width="18" stroke-linecap="round"/>
+  <!-- clapper stick -->
+  <g transform="rotate(-7 256 150)">
+    <rect x="92" y="112" width="328" height="76" rx="20" fill="#33302a"/>
+    <path d="M140 112h44l-22 76h-44zM228 112h44l-22 76h-44zM316 112h44l-22 76h-44z" fill="#efe7d8"/>
+  </g>
+  <!-- hinge -->
+  <circle cx="112" cy="202" r="21" fill="#c96f4a"/>
+  <circle cx="112" cy="202" r="8" fill="#f7f3ec"/>
+  <!-- board -->
+  <rect x="92" y="222" width="328" height="196" rx="26" fill="#33302a"/>
+  <!-- clock -->
+  <circle cx="256" cy="320" r="74" fill="#f7f3ec"/>
+  <path d="M256 262v14M256 364v14M198 320h14M300 320h14" stroke="#33302a" stroke-width="9" stroke-linecap="round"/>
+  <path d="M256 320v-46" stroke="#33302a" stroke-width="13" stroke-linecap="round"/>
+  <path d="M256 320l38 22" stroke="#c96f4a" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="256" cy="320" r="11" fill="#c96f4a"/>
 </svg>

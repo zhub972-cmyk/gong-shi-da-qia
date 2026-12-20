@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>工时打卡</title>
 <meta name="description" content="记录班次、加班费与垫付报销的本地工时打卡工具">
-<meta name="theme-color" content="#f7f3ec">
+<meta name="theme-color" content="#faf8f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,29 +15,29 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
 :root{
-  --bg:#f7f3ec; --card:#fffdf8; --surface2:#efe7d8; --surface3:#e7dcc7;
-  --ink:#2b2721; --muted:#8a7f6f; --line:#e6dbc8;
-  --accent:#c96f4a; --accent-soft:#f6e3d8; --on-accent:#fff8f2;
-  --charcoal:#33302a; --on-charcoal:#f7f3ec;
-  --ok:#5d7d5a; --ok-soft:#e4ecdd; --danger:#b84a3a; --danger-soft:#f7e0da;
+  --bg:#faf8f5; --card:#ffffff; --surface2:#f3f0eb; --surface3:#eae5dd;
+  --ink:#2b2622; --muted:#8a8178; --line:#e8e2d9;
+  --accent:#d97757; --accent-soft:#f7e8e0; --on-accent:#fffaf6;
+  --charcoal:#2b2622; --on-charcoal:#faf8f5;
+  --ok:#6f655a; --ok-soft:#eae5dd; --danger:#b84a3a; --danger-soft:#f7e8e0;
   --shadow:0 10px 30px rgba(80,62,38,.10);
-  --nav-bg:rgba(255,253,248,.88);
+  --nav-bg:rgba(255,255,255,.92);
 }
 html[data-theme="dark"]{
-  --bg:#211d18; --card:#2c2720; --surface2:#3a332a; --surface3:#474034;
-  --ink:#f2ead9; --muted:#b3a68f; --line:#453c30;
-  --accent:#d98a63; --accent-soft:#4a3428; --on-accent:#2b1c12;
-  --charcoal:#f2ead9; --on-charcoal:#2b2721;
-  --ok:#9fbf97; --ok-soft:#33402e; --danger:#e08a7a; --danger-soft:#4a2d27;
+  --bg:#1f1b18; --card:#2a2521; --surface2:#332d28; --surface3:#3e372f;
+  --ink:#f2ede6; --muted:#a89c90; --line:#3a332c;
+  --accent:#e08a63; --accent-soft:#3d2c24; --on-accent:#2b1a12;
+  --charcoal:#f2ede6; --on-charcoal:#2b2721;
+  --ok:#c9b896; --ok-soft:#3d362b; --danger:#e08a7a; --danger-soft:#4a2d27;
   --shadow:0 10px 30px rgba(0,0,0,.35);
-  --nav-bg:rgba(44,39,32,.90);
+  --nav-bg:rgba(42,37,33,.94);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 108px);
+  padding:calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 96px);
   max-width:580px;margin:0 auto;min-height:100dvh;
   transition:background .25s,color .25s;
 }
@@ -153,17 +153,17 @@ textarea{resize:vertical;min-height:64px;line-height:1.5}
 .kv .v{font-weight:700;text-align:right}
 .nav{
   position:fixed;left:50%;transform:translateX(-50%);
-  bottom:calc(env(safe-area-inset-bottom) + 14px);
-  width:min(540px,calc(100% - 24px));z-index:40;
+  bottom:0;
+  width:min(580px,100%);z-index:40;
   background:var(--nav-bg);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
-  border:1px solid var(--line);border-radius:999px;box-shadow:0 14px 36px rgba(60,45,25,.20);
-  display:flex;padding:6px;gap:2px}
-.nav button{flex:1;background:transparent;border-radius:999px;padding:7px 0 6px;
-  display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);
-  font-size:11px;font-weight:650;position:relative}
-.nav button svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.nav button.on{background:var(--surface2);color:var(--ink)}
-.nav .badge{position:absolute;top:2px;right:calc(50% - 22px);min-width:19px;height:19px;padding:0 5px;
+  border-top:1px solid var(--line);box-shadow:0 -8px 28px rgba(60,45,25,.10);
+  display:flex;padding:8px 10px calc(env(safe-area-inset-bottom) + 8px);gap:4px}
+.nav button{flex:1;background:transparent;border-radius:18px;padding:8px 0 7px;min-height:60px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--muted);
+  font-size:13px;font-weight:650;position:relative}
+.nav button svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.nav button.on{background:var(--accent-soft);color:var(--accent)}
+.nav .badge{position:absolute;top:4px;right:calc(50% - 26px);min-width:20px;height:20px;padding:0 5px;
   border-radius:999px;background:var(--accent);color:#fff;font-size:11px;font-weight:800;
   display:none;align-items:center;justify-content:center}
 .nav .badge.show{display:inline-flex}
@@ -178,7 +178,7 @@ textarea{resize:vertical;min-height:64px;line-height:1.5}
 .sheet h2{font-size:20px}
 .sheet-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
 .sheet-actions .btn{flex:1}
-.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);bottom:calc(env(safe-area-inset-bottom) + 96px);
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(16px);bottom:calc(env(safe-area-inset-bottom) + 92px);
   background:var(--charcoal);color:var(--on-charcoal);padding:12px 20px;border-radius:999px;
   font-size:14px;font-weight:650;z-index:80;opacity:0;pointer-events:none;transition:.25s;max-width:calc(100% - 40px);text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
@@ -940,7 +940,7 @@ canvas.stats-canvas{display:none}
     var theme = C.effectiveTheme(state.settings, now);
     document.documentElement.setAttribute('data-theme', theme);
     document.querySelector('meta[name="theme-color"]')
-      .setAttribute('content', theme === 'dark' ? '#211d18' : '#f7f3ec');
+      .setAttribute('content', theme === 'dark' ? '#1f1b18' : '#faf8f5');
     $('themeToggleBtn').textContent = theme === 'dark' ? '浅色' : '深色';
     return theme;
   }
@@ -2270,7 +2270,7 @@ canvas.stats-canvas{display:none}
     box.appendChild(card);
   }
 
-  /* 生成工资单 PNG：照旧版工时统计样式（深绿标题栏+四格汇总+明细表）。
+  /* 生成工资单 PNG：Muse 配色（奶油底+暖炭灰标题+陶土橙强调，四格汇总+明细表）。
      只含所选月份未归档、已下班班次；报销不进工资单。 */
   function fitText(ctx, text, maxWidth) {
     var t = String(text == null ? '' : text);
@@ -2301,36 +2301,38 @@ canvas.stats-canvas{display:none}
     var FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     ctx.textBaseline = 'middle';
 
-    /* 底 + 深绿标题栏 */
-    ctx.fillStyle = '#fffdf8';
+    /* 奶油底 + 暖炭灰标题，陶土橙短线点缀（与 App 的 Muse 配色一致） */
+    ctx.fillStyle = '#faf8f5';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#6b7a5e';
-    ctx.fillRect(0, 0, W, HEAD_H);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = '#2b2622';
     ctx.font = '700 64px ' + FONT;
     ctx.fillText(monthLabel(statMonth) + '工时统计', M, 78);
     var now = new Date();
-    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.fillStyle = '#8a8178';
     ctx.font = '400 32px ' + FONT;
     ctx.fillText('生成时间：' + now.getFullYear() + '/' + (now.getMonth() + 1) + '/' +
       now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' +
       pad2(now.getSeconds()), M, 146);
+    ctx.fillStyle = '#e8e2d9';
+    ctx.fillRect(M, HEAD_H - 4, CW, 2);
+    ctx.fillStyle = '#d97757';
+    ctx.fillRect(M, HEAD_H - 7, 96, 7);
 
     /* 四格汇总：底薪 / 班费 / 加班费 / 应得工资 */
     var cards = [
-      ['底薪', money(s.baseSalary), '#6d8a9c'],
-      ['班费', money(s.baseFees), '#6b7a5e'],
-      ['加班费', money(s.overtimeFees), '#c07a4a'],
-      ['应得工资', money(s.salary), '#b84a3a']
+      ['底薪', money(s.baseSalary), '#2b2622', '#ffffff', '#e8e2d9'],
+      ['班费', money(s.baseFees), '#2b2622', '#ffffff', '#e8e2d9'],
+      ['加班费', money(s.overtimeFees), '#d97757', '#ffffff', '#e8e2d9'],
+      ['应得工资', money(s.salary), '#d97757', '#f7e8e0', '#eec9b8']
     ];
     var gap = 20, cardW = (CW - gap * 3) / 4;
     cards.forEach(function (c, i) {
       var x = M + i * (cardW + gap);
-      ctx.fillStyle = '#faf6ee';
+      ctx.fillStyle = c[3];
       ctx.fillRect(x, CARD_Y, cardW, CARD_H);
-      ctx.strokeStyle = '#e3d9c6'; ctx.lineWidth = 2;
+      ctx.strokeStyle = c[4]; ctx.lineWidth = 2;
       ctx.strokeRect(x, CARD_Y, cardW, CARD_H);
-      ctx.fillStyle = '#8a7f6f';
+      ctx.fillStyle = '#8a8178';
       ctx.font = '400 28px ' + FONT;
       ctx.fillText(c[0], x + 24, CARD_Y + 38);
       ctx.fillStyle = c[2];
@@ -2345,40 +2347,38 @@ canvas.stats-canvas{display:none}
     ];
     var colX = [], acc = M;
     cols.forEach(function (c) { colX.push(acc); acc += c[1]; });
-    ctx.fillStyle = '#efe9dc';
+    ctx.fillStyle = '#2b2622';
     ctx.fillRect(M, TABLE_Y, CW, TH_H);
-    ctx.fillStyle = '#4a4438';
+    ctx.fillStyle = '#faf8f5';
     ctx.font = '700 30px ' + FONT;
     cols.forEach(function (c, i) { ctx.fillText(c[0], colX[i] + 14, TABLE_Y + TH_H / 2); });
 
     if (!rows.length) {
-      ctx.fillStyle = '#f7f5ec';
+      ctx.fillStyle = '#ffffff';
       ctx.fillRect(M, TABLE_Y + TH_H, CW, ROW_H);
-      ctx.fillStyle = '#8a7f6f';
+      ctx.fillStyle = '#8a8178';
       ctx.font = '400 30px ' + FONT;
       ctx.fillText('本月暂无班次', colX[0] + 14, TABLE_Y + TH_H + ROW_H / 2);
     }
     rows.forEach(function (sh, ri) {
       var y = TABLE_Y + TH_H + ri * ROW_H, cy = y + ROW_H / 2;
-      if (ri % 2 === 0) {
-        ctx.fillStyle = '#f7f5ec';
-        ctx.fillRect(M, y, CW, ROW_H);
-      }
+      ctx.fillStyle = ri % 2 === 0 ? '#ffffff' : '#f3f0eb';
+      ctx.fillRect(M, y, CW, ROW_H);
       var dur = C.durationHours(sh.startTime, sh.endTime);
       var otH = stdH > 0 ? Math.max(0, dur - stdH) : 0;
       var d = new Date(sh.startTime);
       var cells = [
-        { t: (d.getMonth() + 1) + '/' + d.getDate(), c: '#3d382e' },
-        { t: sh.groupName || '未分组', c: '#7a7263' },
-        { t: timeLabel(sh.startTime), c: '#3d382e' },
-        { t: timeLabel(sh.endTime), c: '#3d382e' },
-        { t: hours1(dur), c: '#3d382e' },
-        otH >= 0.05 ? { t: hours1(otH), c: '#c96f4a' } : { t: '-', c: '#b3a68f' },
-        { t: money(sh.baseFee), c: '#3d382e' },
+        { t: (d.getMonth() + 1) + '/' + d.getDate(), c: '#2b2622' },
+        { t: sh.groupName || '未分组', c: '#8a8178' },
+        { t: timeLabel(sh.startTime), c: '#2b2622' },
+        { t: timeLabel(sh.endTime), c: '#2b2622' },
+        { t: hours1(dur), c: '#2b2622' },
+        otH >= 0.05 ? { t: hours1(otH), c: '#d97757' } : { t: '-', c: '#a89c90' },
+        { t: money(sh.baseFee), c: '#2b2622' },
         C.num(sh.overtimeFee) > 0
-          ? { t: money(sh.overtimeFee), c: '#c96f4a' }
-          : { t: '-', c: '#b3a68f' },
-        { t: money(C.num(sh.baseFee) + C.num(sh.overtimeFee)), c: '#5d7d5a', bold: true }
+          ? { t: money(sh.overtimeFee), c: '#d97757' }
+          : { t: '-', c: '#a89c90' },
+        { t: money(C.num(sh.baseFee) + C.num(sh.overtimeFee)), c: '#2b2622', bold: true }
       ];
       cells.forEach(function (cell, ci) {
         ctx.fillStyle = cell.c;
@@ -2392,7 +2392,7 @@ canvas.stats-canvas{display:none}
       if (pos && note === pos) note = '';
       var nx = colX[9] + 14, nMax = cols[9][1] - 24;
       if (pos) {
-        ctx.fillStyle = '#a89a83';
+        ctx.fillStyle = '#a89c90';
         ctx.font = '400 25px ' + FONT;
         var posT = fitText(ctx, pos, nMax);
         ctx.fillText(posT, nx, cy);
@@ -2400,7 +2400,7 @@ canvas.stats-canvas{display:none}
         nMax -= ctx.measureText(posT).width + 12;
       }
       if (note && nMax > 30) {
-        ctx.fillStyle = '#7a7263';
+        ctx.fillStyle = '#8a8178';
         ctx.font = '400 29px ' + FONT;
         ctx.fillText(fitText(ctx, note, nMax), nx, cy);
       }
@@ -2417,9 +2417,9 @@ canvas.stats-canvas{display:none}
       footSize -= 1;
       ctx.font = '400 ' + footSize + 'px ' + FONT;
     }
-    ctx.fillStyle = '#6e6455';
+    ctx.fillStyle = '#6f655a';
     ctx.fillText(foot, M, FOOT_Y);
-    ctx.fillStyle = '#a89a83';
+    ctx.fillStyle = '#a89c90';
     ctx.font = '400 27px ' + FONT;
     ctx.fillText('工时打卡 · 仅供个人考勤参考', M, FOOT_Y + 52);
 

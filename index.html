@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>工时打卡</title>
 <meta name="description" content="记录班次、加班费与垫付报销的本地工时打卡工具">
-<meta name="theme-color" content="#faf8f5">
+<meta name="theme-color" content="#f7f3ee">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,22 +15,22 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <style>
 :root{
-  --bg:#faf8f5; --card:#ffffff; --surface2:#f3f0eb; --surface3:#eae5dd;
-  --ink:#2b2622; --muted:#8a8178; --line:#e8e2d9;
-  --accent:#d97757; --accent-soft:#f7e8e0; --on-accent:#fffaf6;
-  --charcoal:#2b2622; --on-charcoal:#faf8f5;
-  --ok:#6f655a; --ok-soft:#eae5dd; --danger:#b84a3a; --danger-soft:#f7e8e0;
-  --shadow:0 10px 30px rgba(80,62,38,.10);
-  --nav-bg:rgba(255,255,255,.92);
+  --bg:#f7f3ee; --card:#fffdf9; --surface2:#f1ebe3; --surface3:#e7ded2;
+  --ink:#3a312a; --muted:#85776a; --line:#e9e0d4;
+  --accent:#3a312a; --accent-soft:#efe6da; --on-accent:#fffaf3;
+  --charcoal:#3a312a; --on-charcoal:#fffaf3;
+  --ok:#77685a; --ok-soft:#f1ebe3; --danger:#b64a3c; --danger-soft:#f9e9e4;
+  --shadow:0 10px 30px rgba(90,72,52,.08);
+  --nav-bg:rgba(247,243,238,.92);
 }
 html[data-theme="dark"]{
-  --bg:#1f1b18; --card:#2a2521; --surface2:#332d28; --surface3:#3e372f;
-  --ink:#f2ede6; --muted:#a89c90; --line:#3a332c;
-  --accent:#e08a63; --accent-soft:#3d2c24; --on-accent:#2b1a12;
-  --charcoal:#f2ede6; --on-charcoal:#2b2721;
-  --ok:#c9b896; --ok-soft:#3d362b; --danger:#e08a7a; --danger-soft:#4a2d27;
+  --bg:#1d1916; --card:#28221e; --surface2:#322b26; --surface3:#3d352f;
+  --ink:#f3ece3; --muted:#b3a696; --line:#3a332d;
+  --accent:#f3ece3; --accent-soft:#3a332d; --on-accent:#241e1a;
+  --charcoal:#f3ece3; --on-charcoal:#241e1a;
+  --ok:#c9bba8; --ok-soft:#322b26; --danger:#ff9a88; --danger-soft:#3d2721;
   --shadow:0 10px 30px rgba(0,0,0,.35);
-  --nav-bg:rgba(42,37,33,.94);
+  --nav-bg:rgba(29,25,22,.92);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -65,11 +65,12 @@ p{margin:0}
 button{font:inherit;border:0;cursor:pointer;color:var(--ink)}
 button:active{opacity:.72}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:999px;
-  padding:12px 18px;background:var(--surface2);font-weight:650;font-size:15px;min-height:46px}
+  padding:12px 18px;background:var(--surface2);font-weight:650;font-size:15px;min-height:46px;
+  border:1px solid var(--line);box-shadow:0 2px 10px rgba(90,72,52,.05)}
 .btn.primary{background:var(--charcoal);color:var(--on-charcoal)}
 .btn.accent{background:var(--accent);color:var(--on-accent)}
 .btn.danger{background:var(--danger-soft);color:var(--danger)}
-.btn.ghost{background:transparent;border:1px solid var(--line)}
+.btn.ghost{background:var(--card);border:1px solid var(--line)}
 .btn.block{width:100%}
 .btn.small-btn{padding:8px 14px;min-height:38px;font-size:14px}
 .btn[disabled]{opacity:.45;pointer-events:none}
@@ -86,7 +87,9 @@ button:active{opacity:.72}
 .pos-chip.on{background:var(--accent);color:var(--on-accent)}
 .copy-last-btn{width:100%;margin:12px 0 14px}
 .rec-filter{padding:14px;margin-bottom:14px}
-.rec-filter .pos-chips{margin-top:10px}
+.rec-filter .pos-chips{margin-top:10px;flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.rec-filter .pos-chips::-webkit-scrollbar{display:none}
+.rec-filter .pos-chip{flex:none}
 .rec-filter .pos-chip{padding:7px 12px;min-height:36px;font-size:14px}
 .rec-filter .small{margin-top:10px}
 .year-switch{display:flex;align-items:center;gap:8px}
@@ -219,7 +222,7 @@ canvas.stats-canvas{display:none}
 <!-- ===== 打卡 ===== -->
 <section class="page active" id="page-check">
   <div class="topbar">
-    <div><h1>工时打卡</h1><p class="sub" id="todayLine"></p></div>
+    <div><p class="sub" id="todayLine" style="font-size:17px;font-weight:750;color:var(--ink);margin-top:8px"></p></div>
     <button class="btn ghost small-btn" id="themeToggleBtn" type="button">深色</button>
   </div>
   <div id="checkContent"></div>
@@ -584,7 +587,12 @@ canvas.stats-canvas{display:none}
     return null;
   }
   function parseOCRAmount(text) {
-    var lines = String(text || '').split(/\r?\n/);
+    // OCR 常把小数点读丢/读成逗号或空格：36.50 -> 3650 / 36,50 / 36 50，先归一化
+    var norm = String(text || '')
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/([¥￥]\s*\d+)\s*[,，·•]\s*(\d{2})(?!\d)/g, '$1.$2')
+      .replace(/(\d+)\s+([0-9]{2})\s*元/g, '$1.$2元');
+    var lines = norm.split(/\r?\n/);
     var best = null;
     lines.forEach(function (line, li) {
       if (/优惠|余额|原价|立减|红包抵扣|折扣|积分|免单/.test(line) && !/实付|实际支付|支付金额|付款金额|合计|总计/.test(line)) return;
@@ -598,6 +606,9 @@ canvas.stats-canvas{display:none}
       var m;
       while ((m = re.exec(line)) !== null) {
         var raw = m[2], val = parseFloat(raw.replace(/,/g, ''));
+        // 几十块读成几千：无小数点的4位整数多半是小数点被读丢（如3650=36.50）
+        // 报销场景单笔上千极少；带千分位逗号(1,250)或明确大额的不动
+        if (/^\d{4}$/.test(raw) && val >= 1000 && score >= 60) val = val / 100;
         if (!isFinite(val) || val <= 0 || val >= 100000) continue;
         var before = line.slice(Math.max(0, m.index - 1), m.index);
         var after = line.slice(m.index + m[0].length, m.index + m[0].length + 2);
@@ -940,7 +951,7 @@ canvas.stats-canvas{display:none}
     var theme = C.effectiveTheme(state.settings, now);
     document.documentElement.setAttribute('data-theme', theme);
     document.querySelector('meta[name="theme-color"]')
-      .setAttribute('content', theme === 'dark' ? '#1f1b18' : '#faf8f5');
+      .setAttribute('content', theme === 'dark' ? '#1d1916' : '#f7f3ee');
     $('themeToggleBtn').textContent = theme === 'dark' ? '浅色' : '深色';
     return theme;
   }
@@ -1279,23 +1290,6 @@ canvas.stats-canvas{display:none}
 
     var actions = el('div', 'row');
     actions.appendChild(btn('手动补一班', 'btn grow', function () { openShiftForm(null); }));
-    actions.appendChild(btn('重置本月', 'btn danger grow', function () {
-      var n = state.shifts.filter(function (s) {
-        return !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
-      }).length;
-      confirmSheet('重置本月？',
-        '会删掉本月全部 ' + n + ' 条未归档班次记录（报销记录保留，归档的班次不受影响）。删了找不回来，建议先去设置里导出备份。',
-        '确认重置', true, function () {
-          var removed = {};
-          state.shifts = state.shifts.filter(function (s) {
-            var del = !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
-            if (del) removed[s.id] = 1;
-            return !del;
-          });
-          state.reimbursements.forEach(function (r) { if (removed[r.shiftId]) r.shiftId = null; });
-          save(); renderAll(); toast('本月已重置');
-        });
-    }));
     actions.style.marginBottom = '14px';
     box.appendChild(actions);
 
@@ -2270,7 +2264,7 @@ canvas.stats-canvas{display:none}
     box.appendChild(card);
   }
 
-  /* 生成工资单 PNG：Muse 配色（奶油底+暖炭灰标题+陶土橙强调，四格汇总+明细表）。
+  /* 生成工资单 PNG：白底黑字（四格汇总+明细表）。
      只含所选月份未归档、已下班班次；报销不进工资单。 */
   function fitText(ctx, text, maxWidth) {
     var t = String(text == null ? '' : text);
@@ -2301,29 +2295,29 @@ canvas.stats-canvas{display:none}
     var FONT = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
     ctx.textBaseline = 'middle';
 
-    /* 奶油底 + 暖炭灰标题，陶土橙短线点缀（与 App 的 Muse 配色一致） */
-    ctx.fillStyle = '#faf8f5';
+    /* 白底黑字，与 App 白天纯白一致 */
+    ctx.fillStyle = '#fffdf9';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#2b2622';
+    ctx.fillStyle = '#3a312a';
     ctx.font = '700 64px ' + FONT;
     ctx.fillText(monthLabel(statMonth) + '工时统计', M, 78);
     var now = new Date();
-    ctx.fillStyle = '#8a8178';
+    ctx.fillStyle = '#85776a';
     ctx.font = '400 32px ' + FONT;
     ctx.fillText('生成时间：' + now.getFullYear() + '/' + (now.getMonth() + 1) + '/' +
       now.getDate() + ' ' + pad2(now.getHours()) + ':' + pad2(now.getMinutes()) + ':' +
       pad2(now.getSeconds()), M, 146);
-    ctx.fillStyle = '#e8e2d9';
+    ctx.fillStyle = '#e9e0d4';
     ctx.fillRect(M, HEAD_H - 4, CW, 2);
-    ctx.fillStyle = '#d97757';
+    ctx.fillStyle = '#3a312a';
     ctx.fillRect(M, HEAD_H - 7, 96, 7);
 
     /* 四格汇总：底薪 / 班费 / 加班费 / 应得工资 */
     var cards = [
-      ['底薪', money(s.baseSalary), '#2b2622', '#ffffff', '#e8e2d9'],
-      ['班费', money(s.baseFees), '#2b2622', '#ffffff', '#e8e2d9'],
-      ['加班费', money(s.overtimeFees), '#d97757', '#ffffff', '#e8e2d9'],
-      ['应得工资', money(s.salary), '#d97757', '#f7e8e0', '#eec9b8']
+      ['底薪', money(s.baseSalary), '#3a312a', '#fffdf9', '#e9e0d4'],
+      ['班费', money(s.baseFees), '#3a312a', '#fffdf9', '#e9e0d4'],
+      ['加班费', money(s.overtimeFees), '#3a312a', '#fffdf9', '#e9e0d4'],
+      ['应得工资', money(s.salary), '#3a312a', '#f7e8e0', '#eec9b8']
     ];
     var gap = 20, cardW = (CW - gap * 3) / 4;
     cards.forEach(function (c, i) {
@@ -2332,7 +2326,7 @@ canvas.stats-canvas{display:none}
       ctx.fillRect(x, CARD_Y, cardW, CARD_H);
       ctx.strokeStyle = c[4]; ctx.lineWidth = 2;
       ctx.strokeRect(x, CARD_Y, cardW, CARD_H);
-      ctx.fillStyle = '#8a8178';
+      ctx.fillStyle = '#85776a';
       ctx.font = '400 28px ' + FONT;
       ctx.fillText(c[0], x + 24, CARD_Y + 38);
       ctx.fillStyle = c[2];
@@ -2347,38 +2341,38 @@ canvas.stats-canvas{display:none}
     ];
     var colX = [], acc = M;
     cols.forEach(function (c) { colX.push(acc); acc += c[1]; });
-    ctx.fillStyle = '#2b2622';
+    ctx.fillStyle = '#3a312a';
     ctx.fillRect(M, TABLE_Y, CW, TH_H);
-    ctx.fillStyle = '#faf8f5';
+    ctx.fillStyle = '#fffdf9';
     ctx.font = '700 30px ' + FONT;
     cols.forEach(function (c, i) { ctx.fillText(c[0], colX[i] + 14, TABLE_Y + TH_H / 2); });
 
     if (!rows.length) {
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = '#fffdf9';
       ctx.fillRect(M, TABLE_Y + TH_H, CW, ROW_H);
-      ctx.fillStyle = '#8a8178';
+      ctx.fillStyle = '#85776a';
       ctx.font = '400 30px ' + FONT;
       ctx.fillText('本月暂无班次', colX[0] + 14, TABLE_Y + TH_H + ROW_H / 2);
     }
     rows.forEach(function (sh, ri) {
       var y = TABLE_Y + TH_H + ri * ROW_H, cy = y + ROW_H / 2;
-      ctx.fillStyle = ri % 2 === 0 ? '#ffffff' : '#f3f0eb';
+      ctx.fillStyle = ri % 2 === 0 ? '#fffdf9' : '#f7f3ee';
       ctx.fillRect(M, y, CW, ROW_H);
       var dur = C.durationHours(sh.startTime, sh.endTime);
       var otH = stdH > 0 ? Math.max(0, dur - stdH) : 0;
       var d = new Date(sh.startTime);
       var cells = [
-        { t: (d.getMonth() + 1) + '/' + d.getDate(), c: '#2b2622' },
-        { t: sh.groupName || '未分组', c: '#8a8178' },
-        { t: timeLabel(sh.startTime), c: '#2b2622' },
-        { t: timeLabel(sh.endTime), c: '#2b2622' },
-        { t: hours1(dur), c: '#2b2622' },
-        otH >= 0.05 ? { t: hours1(otH), c: '#d97757' } : { t: '-', c: '#a89c90' },
-        { t: money(sh.baseFee), c: '#2b2622' },
+        { t: (d.getMonth() + 1) + '/' + d.getDate(), c: '#3a312a' },
+        { t: sh.groupName || '未分组', c: '#85776a' },
+        { t: timeLabel(sh.startTime), c: '#3a312a' },
+        { t: timeLabel(sh.endTime), c: '#3a312a' },
+        { t: hours1(dur), c: '#3a312a' },
+        otH >= 0.05 ? { t: hours1(otH), c: '#3a312a' } : { t: '-', c: '#a89c90' },
+        { t: money(sh.baseFee), c: '#3a312a' },
         C.num(sh.overtimeFee) > 0
-          ? { t: money(sh.overtimeFee), c: '#d97757' }
+          ? { t: money(sh.overtimeFee), c: '#3a312a' }
           : { t: '-', c: '#a89c90' },
-        { t: money(C.num(sh.baseFee) + C.num(sh.overtimeFee)), c: '#2b2622', bold: true }
+        { t: money(C.num(sh.baseFee) + C.num(sh.overtimeFee)), c: '#3a312a', bold: true }
       ];
       cells.forEach(function (cell, ci) {
         ctx.fillStyle = cell.c;
@@ -2400,7 +2394,7 @@ canvas.stats-canvas{display:none}
         nMax -= ctx.measureText(posT).width + 12;
       }
       if (note && nMax > 30) {
-        ctx.fillStyle = '#8a8178';
+        ctx.fillStyle = '#85776a';
         ctx.font = '400 29px ' + FONT;
         ctx.fillText(fitText(ctx, note, nMax), nx, cy);
       }
@@ -2636,6 +2630,28 @@ canvas.stats-canvas{display:none}
       btn('导出', 'btn small-btn', exportJSON)));
     g3.list.appendChild(setRow('导入备份', '支持本应用导出和旧版 WorkBuddy 格式，导入前会确认',
       btn('导入', 'btn small-btn', function () { $('importInput').click(); })));
+    var resetCount = state.shifts.filter(function (s) {
+      return !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
+    }).length;
+    g3.list.appendChild(setRow('重置本月',
+      '删掉本月全部 ' + resetCount + ' 条未归档班次（报销保留），删前会确认',
+      btn('重置', 'btn danger small-btn', function () {
+        var n = state.shifts.filter(function (s) {
+          return !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
+        }).length;
+        confirmSheet('重置本月？',
+          '会删掉本月全部 ' + n + ' 条未归档班次记录（报销记录保留，归档的班次不受影响）。删了找不回来，建议先导出备份。',
+          '确认重置', true, function () {
+            var removed = {};
+            state.shifts = state.shifts.filter(function (s) {
+              var del = !s.archived && C.monthKeyOfISO(s.startTime) === curMonth();
+              if (del) removed[s.id] = 1;
+              return !del;
+            });
+            state.reimbursements.forEach(function (r) { if (removed[r.shiftId]) r.shiftId = null; });
+            save(); renderAll(); toast('本月已重置');
+          });
+      })));
     var archived = state.shifts.filter(function (s) { return s.archived; })
       .sort(function (a, b) { return new Date(b.startTime) - new Date(a.startTime); });
     g3.list.appendChild(setRow('已归档班次', archived.length

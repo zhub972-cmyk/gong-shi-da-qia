@@ -1,5 +1,5 @@
 /* 工时打卡 Service Worker：应用外壳 cache-first，OCR 的 CDN 资源顺带缓存 */
-var CACHE = 'gong-shi-da-qia-v19';
+var CACHE = 'gong-shi-da-qia-v20';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', function (event) {
